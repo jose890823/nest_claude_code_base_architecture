@@ -9,11 +9,13 @@ import { HttpExceptionFilter } from './common/filters/http-exception.filter';
 
 // Importar módulos estáticamente por simplicidad
 import { UsersModule } from './modules/users/users.module';
+import { MarketDataModule } from './modules/market-data/market-data.module';
 
 @Module({
   imports: [
     DatabaseModule,
     UsersModule,
+    MarketDataModule,
   ],
   controllers: [AppController],
   providers: [
@@ -35,7 +37,7 @@ export class AppModule {
   constructor() {
     AppModule.logger.log('📦 AppModule inicializado con módulos estáticos');
     AppModule.logger.log('💾 DatabaseModule configurado con PostgreSQL y fallback');
-    AppModule.logger.log('✅ Módulos cargados: Users');
+    AppModule.logger.log('✅ Módulos cargados: Users, MarketData');
     AppModule.logger.log('🔧 Interceptores y filtros configurados');
   }
 }
