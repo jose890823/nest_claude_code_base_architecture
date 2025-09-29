@@ -44,7 +44,9 @@ export class DataCacheService {
     this.startCleanupTimer();
 
     this.logger.log('✅ Data Cache Service inicializado');
-    this.logger.log(`📊 Configuración: TTL=${this.DEFAULT_TTL}ms, Tamaño máximo=${this.MAX_CACHE_SIZE}`);
+    this.logger.log(
+      `📊 Configuración: TTL=${this.DEFAULT_TTL}ms, Tamaño máximo=${this.MAX_CACHE_SIZE}`,
+    );
   }
 
   async destroy(): Promise<void> {
@@ -83,9 +85,11 @@ export class DataCacheService {
 
       this.hitCount++;
       return entry.data;
-
     } catch (error) {
-      this.logger.error(`Error obteniendo precio de cache para ${symbol}:`, error);
+      this.logger.error(
+        `Error obteniendo precio de cache para ${symbol}:`,
+        error,
+      );
       this.missCount++;
       return null;
     }
@@ -94,11 +98,18 @@ export class DataCacheService {
   /**
    * Guarda el precio de un símbolo en cache
    */
-  async setPrice(symbol: string, price: PriceDataDto, ttl?: number): Promise<void> {
+  async setPrice(
+    symbol: string,
+    price: PriceDataDto,
+    ttl?: number,
+  ): Promise<void> {
     try {
       // Verificar límite de cache
       if (this.priceCache.size >= this.MAX_CACHE_SIZE) {
-        this.evictOldestEntries(this.priceCache, Math.floor(this.MAX_CACHE_SIZE * 0.1));
+        this.evictOldestEntries(
+          this.priceCache,
+          Math.floor(this.MAX_CACHE_SIZE * 0.1),
+        );
       }
 
       const entry: CacheEntry<PriceDataDto> = {
@@ -108,9 +119,11 @@ export class DataCacheService {
       };
 
       this.priceCache.set(symbol, entry);
-
     } catch (error) {
-      this.logger.error(`Error guardando precio en cache para ${symbol}:`, error);
+      this.logger.error(
+        `Error guardando precio en cache para ${symbol}:`,
+        error,
+      );
     }
   }
 
@@ -134,7 +147,6 @@ export class DataCacheService {
 
       this.hitCount++;
       return entry.data;
-
     } catch (error) {
       this.logger.error(`Error obteniendo datos históricos de cache:`, error);
       this.missCount++;
@@ -145,10 +157,17 @@ export class DataCacheService {
   /**
    * Guarda datos históricos en cache
    */
-  async setHistoricalData(cacheKey: string, data: any, ttl?: number): Promise<void> {
+  async setHistoricalData(
+    cacheKey: string,
+    data: any,
+    ttl?: number,
+  ): Promise<void> {
     try {
       if (this.historicalCache.size >= this.MAX_CACHE_SIZE) {
-        this.evictOldestEntries(this.historicalCache, Math.floor(this.MAX_CACHE_SIZE * 0.1));
+        this.evictOldestEntries(
+          this.historicalCache,
+          Math.floor(this.MAX_CACHE_SIZE * 0.1),
+        );
       }
 
       const entry: CacheEntry<any> = {
@@ -158,7 +177,6 @@ export class DataCacheService {
       };
 
       this.historicalCache.set(cacheKey, entry);
-
     } catch (error) {
       this.logger.error(`Error guardando datos históricos en cache:`, error);
     }
@@ -184,9 +202,11 @@ export class DataCacheService {
 
       this.hitCount++;
       return entry.data;
-
     } catch (error) {
-      this.logger.error(`Error obteniendo símbolos de cache para ${provider}:`, error);
+      this.logger.error(
+        `Error obteniendo símbolos de cache para ${provider}:`,
+        error,
+      );
       this.missCount++;
       return null;
     }
@@ -195,7 +215,11 @@ export class DataCacheService {
   /**
    * Guarda lista de símbolos en cache
    */
-  async setSymbols(provider: string, symbols: any[], ttl?: number): Promise<void> {
+  async setSymbols(
+    provider: string,
+    symbols: any[],
+    ttl?: number,
+  ): Promise<void> {
     try {
       const entry: CacheEntry<any[]> = {
         data: symbols,
@@ -204,9 +228,11 @@ export class DataCacheService {
       };
 
       this.symbolsCache.set(provider, entry);
-
     } catch (error) {
-      this.logger.error(`Error guardando símbolos en cache para ${provider}:`, error);
+      this.logger.error(
+        `Error guardando símbolos en cache para ${provider}:`,
+        error,
+      );
     }
   }
 
@@ -247,35 +273,46 @@ export class DataCacheService {
    * Limpia todos los caches
    */
   clearAll(): void {
-    const totalEntries = this.priceCache.size + this.historicalCache.size + this.symbolsCache.size;
+    const totalEntries =
+      this.priceCache.size + this.historicalCache.size + this.symbolsCache.size;
 
     this.priceCache.clear();
     this.historicalCache.clear();
     this.symbolsCache.clear();
 
-    this.logger.log(`🗑️ Cache limpiado completamente (${totalEntries} entradas eliminadas)`);
+    this.logger.log(
+      `🗑️ Cache limpiado completamente (${totalEntries} entradas eliminadas)`,
+    );
   }
 
   /**
    * Obtiene estadísticas del cache
    */
   getStats(): CacheStats {
-    const totalEntries = this.priceCache.size + this.historicalCache.size + this.symbolsCache.size;
+    const totalEntries =
+      this.priceCache.size + this.historicalCache.size + this.symbolsCache.size;
     const totalRequests = this.hitCount + this.missCount;
-    const hitRate = totalRequests > 0 ? (this.hitCount / totalRequests) * 100 : 0;
+    const hitRate =
+      totalRequests > 0 ? (this.hitCount / totalRequests) * 100 : 0;
 
     // Calcular uso aproximado de memoria
     const memoryUsageKB = this.estimateMemoryUsage();
 
     // Encontrar entradas más antigua y nueva
     const allTimestamps = [
-      ...Array.from(this.priceCache.values()).map(e => e.timestamp),
-      ...Array.from(this.historicalCache.values()).map(e => e.timestamp),
-      ...Array.from(this.symbolsCache.values()).map(e => e.timestamp),
+      ...Array.from(this.priceCache.values()).map((e) => e.timestamp),
+      ...Array.from(this.historicalCache.values()).map((e) => e.timestamp),
+      ...Array.from(this.symbolsCache.values()).map((e) => e.timestamp),
     ];
 
-    const oldestEntry = allTimestamps.length > 0 ? new Date(Math.min(...allTimestamps.map(d => d.getTime()))) : null;
-    const newestEntry = allTimestamps.length > 0 ? new Date(Math.max(...allTimestamps.map(d => d.getTime()))) : null;
+    const oldestEntry =
+      allTimestamps.length > 0
+        ? new Date(Math.min(...allTimestamps.map((d) => d.getTime())))
+        : null;
+    const newestEntry =
+      allTimestamps.length > 0
+        ? new Date(Math.max(...allTimestamps.map((d) => d.getTime())))
+        : null;
 
     return {
       totalEntries,
@@ -291,7 +328,12 @@ export class DataCacheService {
   /**
    * Genera una clave para cache de datos históricos
    */
-  generateHistoricalCacheKey(symbol: string, timeFrame: string, startDate?: Date, endDate?: Date): string {
+  generateHistoricalCacheKey(
+    symbol: string,
+    timeFrame: string,
+    startDate?: Date,
+    endDate?: Date,
+  ): string {
     const start = startDate ? startDate.toISOString() : 'none';
     const end = endDate ? endDate.toISOString() : 'none';
     return `historical_${symbol}_${timeFrame}_${start}_${end}`;
@@ -305,12 +347,16 @@ export class DataCacheService {
     return age > entry.ttl;
   }
 
-  private evictOldestEntries<T>(cache: Map<string, CacheEntry<T>>, count: number): void {
+  private evictOldestEntries<T>(
+    cache: Map<string, CacheEntry<T>>,
+    count: number,
+  ): void {
     if (cache.size === 0) return;
 
     // Convertir a array y ordenar por timestamp
-    const entries = Array.from(cache.entries())
-      .sort(([, a], [, b]) => a.timestamp.getTime() - b.timestamp.getTime());
+    const entries = Array.from(cache.entries()).sort(
+      ([, a], [, b]) => a.timestamp.getTime() - b.timestamp.getTime(),
+    );
 
     // Eliminar las más antiguas
     for (let i = 0; i < Math.min(count, entries.length); i++) {
@@ -354,7 +400,9 @@ export class DataCacheService {
     }
 
     if (removedCount > 0) {
-      this.logger.debug(`🧹 Limpieza automática: ${removedCount} entradas expiradas eliminadas`);
+      this.logger.debug(
+        `🧹 Limpieza automática: ${removedCount} entradas expiradas eliminadas`,
+      );
     }
   }
 

@@ -1,0 +1,600 @@
+import { Injectable, Logger } from '@nestjs/common';
+import { MarketDataService } from '../../market-data/services/market-data.service';
+import { RSIIndicator } from '../indicators/rsi.indicator';
+import { MACDIndicator } from '../indicators/macd.indicator';
+import { MovingAveragesIndicator } from '../indicators/moving-averages.indicator';
+import {
+  AnalysisResultDto,
+  TechnicalIndicatorResult,
+  TrendDirection,
+  MarketCondition,
+  SupportResistanceDto,
+  PatternRecognitionDto,
+  MarketSentimentDto
+} from '../dto/analysis-result.dto';
+import { PriceDataDto } from '../../market-data/dto/price-data.dto';
+import { HistoricalDataQueryDto } from '../../market-data/dto/historical-data.dto';
+
+interface AIAnalysisConfig {
+  lookbackPeriod: number;
+  rsiPeriod: number;
+  macdFast: number;
+  macdSlow: number;
+  macdSignal: number;
+  movingAveragePeriods: number[];
+  sentimentSources: string[];
+  enablePatternRecognition: boolean;
+}
+
+@Injectable()
+export class AIAnalysisService {
+  private readonly logger = new Logger(AIAnalysisService.name);
+
+  private readonly config: AIAnalysisConfig = {
+    lookbackPeriod: 100,
+    rsiPeriod: 14,
+    macdFast: 12,
+    macdSlow: 26,
+    macdSignal: 9,
+    movingAveragePeriods: [20, 50, 100, 200],
+    sentimentSources: ['news', 'social', 'economic_calendar'],
+    enablePatternRecognition: true,
+  };
+
+  constructor(
+    private readonly marketDataService: MarketDataService,
+    private readonly rsiIndicator: RSIIndicator,
+    private readonly macdIndicator: MACDIndicator,
+    private readonly maIndicator: MovingAveragesIndicator,
+  ) {}
+
+  /**
+   * Realizar análisis completo de un símbolo
+   */
+  async analyzeSymbol(
+    symbol: string,
+    timeFrame: string = '1h'
+  ): Promise<AnalysisResultDto> {
+    this.logger.log(`🤖 Iniciando análisis AI para ${symbol} en ${timeFrame}`);
+
+    try {
+      // Obtener datos históricos
+      const historicalData = await this.getHistoricalData(symbol, timeFrame);
+      const currentPrice = await this.getCurrentPrice(symbol);
+
+      // Ejecutar análisis técnico
+      const technicalIndicators = await this.analyzeTechnicalIndicators(historicalData);
+
+      // Detectar tendencia principal
+      const primaryTrend = this.determinePrimaryTrend(technicalIndicators, historicalData);
+
+      // Analizar condición del mercado
+      const marketCondition = this.analyzeMarketCondition(historicalData, technicalIndicators);
+
+      // Encontrar soporte y resistencia
+      const supportResistance = await this.findSupportResistanceLevels(historicalData, currentPrice.bid);
+
+      // Reconocimiento de patrones
+      const patterns = this.config.enablePatternRecognition ?
+        await this.recognizePatterns(historicalData) : [];
+
+      // Análisis de sentimiento
+      const marketSentiment = await this.analyzeMarketSentiment(symbol);
+
+      // Calcular métricas de volatilidad y volumen
+      const volatility = this.calculateVolatility(historicalData);
+      const relativeVolume = this.calculateRelativeVolume(historicalData);
+
+      // Generar puntuación y recomendación
+      const overallScore = this.calculateOverallScore(technicalIndicators, marketSentiment);
+      const recommendation = this.generateRecommendation(overallScore, primaryTrend);
+
+      // Generar explicación del análisis
+      const analysisExplanation = this.generateAnalysisExplanation(
+        technicalIndicators,
+        primaryTrend,
+        marketCondition,
+        overallScore
+      );
+
+      // Identificar riesgos y oportunidades
+      const riskFactors = this.identifyRiskFactors(technicalIndicators, marketCondition, volatility);
+      const opportunities = this.identifyOpportunities(technicalIndicators, patterns, overallScore);
+
+      const analysisResult: AnalysisResultDto = {
+        symbol,
+        primaryTrend,
+        marketCondition,
+        currentPrice: currentPrice.bid,
+        volatility,
+        relativeVolume,
+        technicalIndicators,
+        supportLevels: supportResistance.support,
+        resistanceLevels: supportResistance.resistance,
+        patterns,
+        marketSentiment,
+        overallScore,
+        recommendation,
+        analysisExplanation,
+        riskFactors,
+        opportunities,
+        timestamp: new Date().toISOString(),
+        timeFrame,
+        analysisId: this.generateAnalysisId(),
+      };
+
+      this.logger.log(`✅ Análisis completado para ${symbol}: ${recommendation} (${overallScore}/100)`);
+      return analysisResult;
+
+    } catch (error) {
+      this.logger.error(`❌ Error en análisis AI para ${symbol}:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Análisis rápido para múltiples símbolos
+   */
+  async quickAnalysis(symbols: string[]): Promise<{
+    symbol: string;
+    trend: TrendDirection;
+    score: number;
+    recommendation: string;
+  }[]> {
+    this.logger.log(`🚀 Análisis rápido para ${symbols.length} símbolos`);
+
+    const results = await Promise.allSettled(
+      symbols.map(async (symbol) => {
+        try {
+          const analysis = await this.analyzeSymbol(symbol, '1h');
+          return {
+            symbol,
+            trend: analysis.primaryTrend,
+            score: analysis.overallScore,
+            recommendation: analysis.recommendation,
+          };
+        } catch (error) {
+          this.logger.warn(`Fallo en análisis rápido de ${symbol}:`, error.message);
+          return null;
+        }
+      })
+    );
+
+    return results
+      .filter((result): result is PromiseFulfilledResult<any> =>
+        result.status === 'fulfilled' && result.value !== null)
+      .map(result => result.value);
+  }
+
+  /**
+   * Análisis de correlación entre símbolos
+   */
+  async analyzeCorrelation(
+    symbol1: string,
+    symbol2: string,
+    period: number = 50
+  ): Promise<{
+    correlation: number;
+    strength: 'strong' | 'moderate' | 'weak';
+    relationship: 'positive' | 'negative' | 'neutral';
+  }> {
+    const data1 = await this.getHistoricalData(symbol1, '1h');
+    const data2 = await this.getHistoricalData(symbol2, '1h');
+
+    const prices1 = data1.slice(-period).map(d => d.close);
+    const prices2 = data2.slice(-period).map(d => d.close);
+
+    const correlation = this.calculateCorrelation(prices1, prices2);
+
+    const strength = Math.abs(correlation) > 0.7 ? 'strong' :
+                    Math.abs(correlation) > 0.4 ? 'moderate' : 'weak';
+
+    const relationship = correlation > 0.1 ? 'positive' :
+                        correlation < -0.1 ? 'negative' : 'neutral';
+
+    return { correlation, strength, relationship };
+  }
+
+  private async getHistoricalData(symbol: string, timeFrame: string) {
+    const query: HistoricalDataQueryDto = {
+      symbol,
+      interval: timeFrame,
+      outputSize: this.config.lookbackPeriod,
+    };
+
+    const data = await this.marketDataService.getHistoricalData(query);
+    return data.data.map(candle => ({
+      close: candle.close,
+      high: candle.high,
+      low: candle.low,
+      open: candle.open,
+      volume: candle.volume,
+      timestamp: new Date(candle.timestamp),
+    }));
+  }
+
+  private async getCurrentPrice(symbol: string): Promise<PriceDataDto | null> {
+    try {
+      return await this.marketDataService.getCurrentPrice(symbol);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  private async analyzeTechnicalIndicators(historicalData: any[]): Promise<TechnicalIndicatorResult[]> {
+    const indicators: TechnicalIndicatorResult[] = [];
+
+    try {
+      // RSI Analysis
+      const rsiResult = this.rsiIndicator.calculate(historicalData);
+      indicators.push({
+        name: 'RSI',
+        value: rsiResult.value,
+        signal: rsiResult.signal,
+        confidence: rsiResult.confidence,
+        parameters: { period: this.config.rsiPeriod },
+      });
+
+      // MACD Analysis
+      const macdResult = this.macdIndicator.calculate(
+        historicalData,
+        this.config.macdFast,
+        this.config.macdSlow,
+        this.config.macdSignal
+      );
+      indicators.push({
+        name: 'MACD',
+        value: macdResult.macd,
+        signal: macdResult.trend === 'bullish' ? 'buy' :
+               macdResult.trend === 'bearish' ? 'sell' : 'neutral',
+        confidence: macdResult.confidence,
+        parameters: {
+          fast: this.config.macdFast,
+          slow: this.config.macdSlow,
+          signal: this.config.macdSignal
+        },
+      });
+
+      // Moving Averages Analysis
+      for (const period of this.config.movingAveragePeriods) {
+        const maResult = this.maIndicator.calculate(historicalData, period);
+        indicators.push({
+          name: `MA${period}`,
+          value: maResult.ema,
+          signal: maResult.signal,
+          confidence: maResult.confidence,
+          parameters: { period },
+        });
+      }
+
+    } catch (error) {
+      this.logger.warn('Error calculando indicadores técnicos:', error);
+    }
+
+    return indicators;
+  }
+
+  private determinePrimaryTrend(
+    indicators: TechnicalIndicatorResult[],
+    historicalData: any[]
+  ): TrendDirection {
+    const buySignals = indicators.filter(i => i.signal === 'buy').length;
+    const sellSignals = indicators.filter(i => i.signal === 'sell').length;
+
+    // También considerar pendiente de precios
+    const priceSlope = this.calculatePriceSlope(historicalData.slice(-20));
+
+    if (buySignals > sellSignals && priceSlope > 0) return TrendDirection.BULLISH;
+    if (sellSignals > buySignals && priceSlope < 0) return TrendDirection.BEARISH;
+    return TrendDirection.SIDEWAYS;
+  }
+
+  private analyzeMarketCondition(
+    historicalData: any[],
+    indicators: TechnicalIndicatorResult[]
+  ): MarketCondition {
+    const volatility = this.calculateVolatility(historicalData);
+    const trendStrength = this.calculateTrendStrength(indicators);
+
+    if (volatility > 0.03) return MarketCondition.VOLATILE;
+    if (trendStrength > 0.7) return MarketCondition.TRENDING;
+    if (trendStrength < 0.3) return MarketCondition.RANGING;
+    return MarketCondition.CONSOLIDATING;
+  }
+
+  private async findSupportResistanceLevels(
+    historicalData: any[],
+    currentPrice: number
+  ): Promise<{
+    support: SupportResistanceDto[];
+    resistance: SupportResistanceDto[];
+  }> {
+    const dynamicLevels = this.maIndicator.findDynamicSupportResistance(historicalData);
+
+    const support: SupportResistanceDto[] = dynamicLevels.support.map(price => ({
+      price,
+      type: 'dynamic' as const,
+      strength: this.calculateLevelStrength(price, historicalData),
+      touches: this.countLevelTouches(price, historicalData),
+      distanceInPips: Math.abs(currentPrice - price) * 10000,
+    }));
+
+    const resistance: SupportResistanceDto[] = dynamicLevels.resistance.map(price => ({
+      price,
+      type: 'dynamic' as const,
+      strength: this.calculateLevelStrength(price, historicalData),
+      touches: this.countLevelTouches(price, historicalData),
+      distanceInPips: Math.abs(currentPrice - price) * 10000,
+    }));
+
+    return { support, resistance };
+  }
+
+  private async recognizePatterns(historicalData: any[]): Promise<PatternRecognitionDto[]> {
+    const patterns: PatternRecognitionDto[] = [];
+
+    // Patrón de Doji
+    const dojiPattern = this.detectDojiPattern(historicalData.slice(-10));
+    if (dojiPattern) patterns.push(dojiPattern);
+
+    // Patrón de Martillo
+    const hammerPattern = this.detectHammerPattern(historicalData.slice(-5));
+    if (hammerPattern) patterns.push(hammerPattern);
+
+    // Patrón de Envolvente
+    const engulfingPattern = this.detectEngulfingPattern(historicalData.slice(-3));
+    if (engulfingPattern) patterns.push(engulfingPattern);
+
+    return patterns;
+  }
+
+  private async analyzeMarketSentiment(symbol: string): Promise<MarketSentimentDto> {
+    // Mock sentiment analysis - en producción integrar con APIs reales
+    const baseSentiment = 50 + (Math.random() - 0.5) * 40; // 30-70 range
+
+    return {
+      sentiment: Math.round(baseSentiment),
+      sources: this.config.sentimentSources,
+      newsAnalysis: `Análisis de sentimiento general para ${symbol}. Sentimiento ${baseSentiment > 60 ? 'positivo' : baseSentiment < 40 ? 'negativo' : 'neutral'}.`,
+      upcomingEvents: [
+        {
+          date: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+          event: 'Datos económicos importantes',
+          impact: 'medium' as const,
+          forecast: 'Neutral'
+        }
+      ],
+    };
+  }
+
+  private calculateOverallScore(
+    indicators: TechnicalIndicatorResult[],
+    sentiment: MarketSentimentDto
+  ): number {
+    const technicalScore = indicators.reduce((sum, indicator) => {
+      const signalValue = indicator.signal === 'buy' ? 1 :
+                         indicator.signal === 'sell' ? -1 : 0;
+      return sum + (signalValue * indicator.confidence);
+    }, 0) / indicators.length;
+
+    const sentimentScore = (sentiment.sentiment - 50) / 50; // Normalizar a -1 a 1
+
+    // Combinar scores (70% técnico, 30% sentimiento)
+    const combinedScore = (technicalScore * 0.7) + (sentimentScore * 0.3);
+
+    // Convertir a escala 0-100
+    return Math.round(((combinedScore + 1) / 2) * 100);
+  }
+
+  private generateRecommendation(score: number, trend: TrendDirection): string {
+    if (score >= 80 && trend === TrendDirection.BULLISH) return 'strong_buy';
+    if (score >= 60 && trend === TrendDirection.BULLISH) return 'buy';
+    if (score <= 20 && trend === TrendDirection.BEARISH) return 'strong_sell';
+    if (score <= 40 && trend === TrendDirection.BEARISH) return 'sell';
+    return 'hold';
+  }
+
+  private generateAnalysisExplanation(
+    indicators: TechnicalIndicatorResult[],
+    trend: TrendDirection,
+    condition: MarketCondition,
+    score: number
+  ): string {
+    const strongIndicators = indicators.filter(i => i.confidence > 70);
+    const trendText = trend === TrendDirection.BULLISH ? 'alcista' :
+                     trend === TrendDirection.BEARISH ? 'bajista' : 'lateral';
+
+    return `Análisis técnico indica tendencia ${trendText} con ${strongIndicators.length} indicadores de alta confianza. ` +
+           `Condición del mercado: ${condition}. Puntuación general: ${score}/100. ` +
+           `Factores clave: ${indicators.slice(0, 3).map(i => `${i.name} (${i.confidence}%)`).join(', ')}.`;
+  }
+
+  private identifyRiskFactors(
+    indicators: TechnicalIndicatorResult[],
+    condition: MarketCondition,
+    volatility: number
+  ): string[] {
+    const risks: string[] = [];
+
+    if (volatility > 0.03) risks.push('Alta volatilidad del mercado');
+    if (condition === MarketCondition.VOLATILE) risks.push('Condiciones de mercado volátiles');
+
+    const conflictingSignals = this.hasConflictingSignals(indicators);
+    if (conflictingSignals) risks.push('Señales técnicas contradictorias');
+
+    const lowConfidenceIndicators = indicators.filter(i => i.confidence < 50);
+    if (lowConfidenceIndicators.length > indicators.length / 2) {
+      risks.push('Baja confianza en indicadores técnicos');
+    }
+
+    return risks;
+  }
+
+  private identifyOpportunities(
+    indicators: TechnicalIndicatorResult[],
+    patterns: PatternRecognitionDto[],
+    score: number
+  ): string[] {
+    const opportunities: string[] = [];
+
+    if (score > 75) opportunities.push('Fuerte consenso técnico');
+
+    const highConfidenceIndicators = indicators.filter(i => i.confidence > 80);
+    if (highConfidenceIndicators.length > 2) {
+      opportunities.push('Múltiples indicadores de alta confianza');
+    }
+
+    const reversalPatterns = patterns.filter(p => p.type === 'reversal');
+    if (reversalPatterns.length > 0) {
+      opportunities.push('Patrones de reversión detectados');
+    }
+
+    return opportunities;
+  }
+
+  // Métodos auxiliares
+  private calculateVolatility(data: any[]): number {
+    if (data.length < 20) return 0;
+
+    const returns = [];
+    for (let i = 1; i < data.length; i++) {
+      returns.push(Math.log(data[i].close / data[i - 1].close));
+    }
+
+    const mean = returns.reduce((sum, r) => sum + r, 0) / returns.length;
+    const variance = returns.reduce((sum, r) => sum + Math.pow(r - mean, 2), 0) / returns.length;
+
+    return Math.sqrt(variance * 252); // Annualized volatility
+  }
+
+  private calculateRelativeVolume(data: any[]): number {
+    if (data.length < 20) return 1;
+
+    const recentVolume = data.slice(-5).reduce((sum, d) => sum + d.volume, 0) / 5;
+    const avgVolume = data.slice(-20).reduce((sum, d) => sum + d.volume, 0) / 20;
+
+    return recentVolume / avgVolume;
+  }
+
+  private calculatePriceSlope(data: any[]): number {
+    if (data.length < 2) return 0;
+    const firstPrice = data[0].close;
+    const lastPrice = data[data.length - 1].close;
+    return (lastPrice - firstPrice) / firstPrice;
+  }
+
+  private calculateTrendStrength(indicators: TechnicalIndicatorResult[]): number {
+    const buySignals = indicators.filter(i => i.signal === 'buy').length;
+    const sellSignals = indicators.filter(i => i.signal === 'sell').length;
+    const totalSignals = buySignals + sellSignals;
+
+    if (totalSignals === 0) return 0;
+    return Math.abs(buySignals - sellSignals) / totalSignals;
+  }
+
+  private calculateLevelStrength(level: number, data: any[]): number {
+    // Simplificado - en producción usar algoritmo más sofisticado
+    return Math.random() * 50 + 50; // 50-100
+  }
+
+  private countLevelTouches(level: number, data: any[]): number {
+    const tolerance = level * 0.001; // 0.1% tolerance
+    return data.filter(d =>
+      Math.abs(d.low - level) <= tolerance ||
+      Math.abs(d.high - level) <= tolerance
+    ).length;
+  }
+
+  private hasConflictingSignals(indicators: TechnicalIndicatorResult[]): boolean {
+    const buyCount = indicators.filter(i => i.signal === 'buy').length;
+    const sellCount = indicators.filter(i => i.signal === 'sell').length;
+
+    return Math.abs(buyCount - sellCount) <= 1 && (buyCount + sellCount) > 2;
+  }
+
+  private calculateCorrelation(prices1: number[], prices2: number[]): number {
+    const n = Math.min(prices1.length, prices2.length);
+    if (n < 2) return 0;
+
+    const mean1 = prices1.reduce((sum, p) => sum + p, 0) / n;
+    const mean2 = prices2.reduce((sum, p) => sum + p, 0) / n;
+
+    let numerator = 0;
+    let sum1Sq = 0;
+    let sum2Sq = 0;
+
+    for (let i = 0; i < n; i++) {
+      const diff1 = prices1[i] - mean1;
+      const diff2 = prices2[i] - mean2;
+
+      numerator += diff1 * diff2;
+      sum1Sq += diff1 * diff1;
+      sum2Sq += diff2 * diff2;
+    }
+
+    const denominator = Math.sqrt(sum1Sq * sum2Sq);
+    return denominator === 0 ? 0 : numerator / denominator;
+  }
+
+  private detectDojiPattern(data: any[]): PatternRecognitionDto | null {
+    const lastCandle = data[data.length - 1];
+    const bodySize = Math.abs(lastCandle.close - lastCandle.open);
+    const totalRange = lastCandle.high - lastCandle.low;
+
+    if (bodySize / totalRange < 0.1) {
+      return {
+        pattern: 'Doji',
+        type: 'reversal',
+        reliability: 70,
+        timeFrame: '1h',
+        description: 'Patrón Doji detectado - indecisión del mercado',
+      };
+    }
+    return null;
+  }
+
+  private detectHammerPattern(data: any[]): PatternRecognitionDto | null {
+    const lastCandle = data[data.length - 1];
+    const bodySize = Math.abs(lastCandle.close - lastCandle.open);
+    const lowerShadow = Math.min(lastCandle.open, lastCandle.close) - lastCandle.low;
+    const upperShadow = lastCandle.high - Math.max(lastCandle.open, lastCandle.close);
+
+    if (lowerShadow > bodySize * 2 && upperShadow < bodySize * 0.5) {
+      return {
+        pattern: 'Hammer',
+        type: 'reversal',
+        reliability: 65,
+        timeFrame: '1h',
+        description: 'Patrón Martillo detectado - posible reversión alcista',
+      };
+    }
+    return null;
+  }
+
+  private detectEngulfingPattern(data: any[]): PatternRecognitionDto | null {
+    if (data.length < 2) return null;
+
+    const prev = data[data.length - 2];
+    const curr = data[data.length - 1];
+
+    const prevBullish = prev.close > prev.open;
+    const currBullish = curr.close > curr.open;
+
+    if (!prevBullish && currBullish &&
+        curr.open < prev.close && curr.close > prev.open) {
+      return {
+        pattern: 'Bullish Engulfing',
+        type: 'reversal',
+        reliability: 75,
+        timeFrame: '1h',
+        description: 'Patrón Envolvente Alcista - fuerte señal de reversión',
+      };
+    }
+
+    return null;
+  }
+
+  private generateAnalysisId(): string {
+    return `ai_analysis_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+  }
+}

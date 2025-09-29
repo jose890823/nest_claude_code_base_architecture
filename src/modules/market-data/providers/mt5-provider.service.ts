@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { IMarketDataProvider } from '../services/market-data.service';
 import { PriceDataDto, MarketStatus } from '../dto/price-data.dto';
-import { HistoricalDataQueryDto, HistoricalDataResponseDto, MarketSymbolDto } from '../dto/historical-data.dto';
+import {
+  HistoricalDataQueryDto,
+  HistoricalDataResponseDto,
+  MarketSymbolDto,
+} from '../dto/historical-data.dto';
 
 /**
  * Proveedor de datos para MetaTrader 5
@@ -47,15 +51,16 @@ export class Mt5ProviderService implements IMarketDataProvider {
 
       // Por ahora, simular la conexión
       if (!this.MT5_CONFIG.server || !this.MT5_CONFIG.login) {
-        throw new Error('Configuración MT5 incompleta. Configure MT5_SERVER, MT5_LOGIN y MT5_PASSWORD');
+        throw new Error(
+          'Configuración MT5 incompleta. Configure MT5_SERVER, MT5_LOGIN y MT5_PASSWORD',
+        );
       }
 
       // Simular tiempo de conexión
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      await new Promise((resolve) => setTimeout(resolve, 2000));
 
       this.connected = true;
       this.logger.log('✅ Conectado a MetaTrader 5 exitosamente');
-
     } catch (error) {
       this.logger.error('❌ Error conectando a MetaTrader 5:', error);
       throw new Error(`Fallo en conexión MT5: ${error.message}`);
@@ -76,7 +81,6 @@ export class Mt5ProviderService implements IMarketDataProvider {
 
       this.connected = false;
       this.logger.log('✅ Desconectado de MetaTrader 5');
-
     } catch (error) {
       this.logger.error('❌ Error desconectando de MetaTrader 5:', error);
       throw error;
@@ -93,7 +97,6 @@ export class Mt5ProviderService implements IMarketDataProvider {
       // await MT5.subscribeMarketData(symbol);
 
       this.logger.log(`✅ Suscrito a ${symbol} en MetaTrader 5`);
-
     } catch (error) {
       this.logger.error(`❌ Error suscribiendo a ${symbol} en MT5:`, error);
       throw error;
@@ -110,7 +113,6 @@ export class Mt5ProviderService implements IMarketDataProvider {
       // await MT5.unsubscribeMarketData(symbol);
 
       this.logger.log(`✅ Desuscrito de ${symbol} en MetaTrader 5`);
-
     } catch (error) {
       this.logger.error(`❌ Error desuscribiendo de ${symbol} en MT5:`, error);
       throw error;
@@ -141,16 +143,22 @@ export class Mt5ProviderService implements IMarketDataProvider {
       };
       */
 
-      this.logger.warn(`⚠️ getCurrentPrice para ${symbol} no implementado - requiere configuración MT5`);
+      this.logger.warn(
+        `⚠️ getCurrentPrice para ${symbol} no implementado - requiere configuración MT5`,
+      );
       return null;
-
     } catch (error) {
-      this.logger.error(`❌ Error obteniendo precio de ${symbol} desde MT5:`, error);
+      this.logger.error(
+        `❌ Error obteniendo precio de ${symbol} desde MT5:`,
+        error,
+      );
       throw error;
     }
   }
 
-  async getHistoricalData(query: HistoricalDataQueryDto): Promise<HistoricalDataResponseDto> {
+  async getHistoricalData(
+    query: HistoricalDataQueryDto,
+  ): Promise<HistoricalDataResponseDto> {
     if (!this.connected) {
       throw new Error('MT5Provider no está conectado');
     }
@@ -166,7 +174,9 @@ export class Mt5ProviderService implements IMarketDataProvider {
       // });
 
       // Por ahora, lanzar error indicando que no está implementado
-      throw new Error('Obtención de datos históricos de MT5 no implementada - requiere configuración MT5');
+      throw new Error(
+        'Obtención de datos históricos de MT5 no implementada - requiere configuración MT5',
+      );
 
       // En una implementación real, esto retornaría:
       /*
@@ -189,7 +199,6 @@ export class Mt5ProviderService implements IMarketDataProvider {
         retrievedAt: new Date(),
       };
       */
-
     } catch (error) {
       this.logger.error(`❌ Error obteniendo datos históricos de MT5:`, error);
       throw error;
@@ -206,7 +215,9 @@ export class Mt5ProviderService implements IMarketDataProvider {
       // const symbols = await MT5.getSymbols();
 
       // Por ahora, retornar array vacío
-      this.logger.warn('⚠️ getAvailableSymbols no implementado - requiere configuración MT5');
+      this.logger.warn(
+        '⚠️ getAvailableSymbols no implementado - requiere configuración MT5',
+      );
       return [];
 
       // En una implementación real, esto retornaría:
@@ -220,9 +231,11 @@ export class Mt5ProviderService implements IMarketDataProvider {
         tradingEnabled: symbol.trade_mode !== 'DISABLED',
       }));
       */
-
     } catch (error) {
-      this.logger.error('❌ Error obteniendo símbolos disponibles de MT5:', error);
+      this.logger.error(
+        '❌ Error obteniendo símbolos disponibles de MT5:',
+        error,
+      );
       throw error;
     }
   }
@@ -298,8 +311,12 @@ export class Mt5ProviderService implements IMarketDataProvider {
   getConfigInfo() {
     return {
       name: this.name,
-      server: this.MT5_CONFIG.server ? `${this.MT5_CONFIG.server.substring(0, 10)}...` : 'No configurado',
-      login: this.MT5_CONFIG.login ? `${this.MT5_CONFIG.login.substring(0, 5)}...` : 'No configurado',
+      server: this.MT5_CONFIG.server
+        ? `${this.MT5_CONFIG.server.substring(0, 10)}...`
+        : 'No configurado',
+      login: this.MT5_CONFIG.login
+        ? `${this.MT5_CONFIG.login.substring(0, 5)}...`
+        : 'No configurado',
       hasPassword: !!this.MT5_CONFIG.password,
       timeout: this.MT5_CONFIG.timeout,
     };

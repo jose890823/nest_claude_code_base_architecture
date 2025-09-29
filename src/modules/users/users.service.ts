@@ -1,4 +1,11 @@
-import { Injectable, NotFoundException, ConflictException, Logger, Inject, Optional } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+  Logger,
+  Inject,
+  Optional,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, Like } from 'typeorm';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -41,12 +48,14 @@ export class UsersService {
   constructor(
     @InjectRepository(User)
     @Optional()
-    private readonly userRepository?: Repository<User>
+    private readonly userRepository?: Repository<User>,
   ) {
     if (this.userRepository) {
       this.logger.log('✅ PostgreSQL disponible - usando repositorio');
     } else {
-      this.logger.warn('⚠️  PostgreSQL no disponible - usando fallback in-memory');
+      this.logger.warn(
+        '⚠️  PostgreSQL no disponible - usando fallback in-memory',
+      );
     }
   }
 
@@ -56,7 +65,9 @@ export class UsersService {
     try {
       if (this.userRepository) {
         // Usar PostgreSQL
-        const existingUser = await this.userRepository.findOne({ where: { email: createUserDto.email } });
+        const existingUser = await this.userRepository.findOne({
+          where: { email: createUserDto.email },
+        });
         if (existingUser) {
           throw new ConflictException({
             code: 'EMAIL_ALREADY_EXISTS',
@@ -71,11 +82,15 @@ export class UsersService {
       }
     } catch (error) {
       if (error instanceof ConflictException) throw error;
-      this.logger.warn(`Error en PostgreSQL, usando fallback: ${error.message}`);
+      this.logger.warn(
+        `Error en PostgreSQL, usando fallback: ${error.message}`,
+      );
     }
 
     // Fallback in-memory
-    const existingUser = this.users.find(user => user.email === createUserDto.email);
+    const existingUser = this.users.find(
+      (user) => user.email === createUserDto.email,
+    );
     if (existingUser) {
       throw new ConflictException({
         code: 'EMAIL_ALREADY_EXISTS',
@@ -120,7 +135,7 @@ export class UsersService {
           where: whereConditions,
           take: limit,
           skip: (page - 1) * limit,
-          order: { createdAt: 'DESC' }
+          order: { createdAt: 'DESC' },
         });
 
         const totalPages = Math.ceil(total / limit);
@@ -128,22 +143,25 @@ export class UsersService {
         return { users, total, page, limit, totalPages };
       }
     } catch (error) {
-      this.logger.warn(`Error en PostgreSQL, usando fallback: ${error.message}`);
+      this.logger.warn(
+        `Error en PostgreSQL, usando fallback: ${error.message}`,
+      );
     }
 
     // Fallback in-memory
     let filteredUsers = [...this.users];
 
     if (query.search) {
-      filteredUsers = filteredUsers.filter(user =>
-        TextNormalizer.matches(query.search!, user.name) ||
-        (user.role && TextNormalizer.matches(query.search!, user.role))
+      filteredUsers = filteredUsers.filter(
+        (user) =>
+          TextNormalizer.matches(query.search!, user.name) ||
+          (user.role && TextNormalizer.matches(query.search!, user.role)),
       );
     }
 
     if (query.role) {
-      filteredUsers = filteredUsers.filter(user =>
-        user.role && TextNormalizer.matches(query.role!, user.role)
+      filteredUsers = filteredUsers.filter(
+        (user) => user.role && TextNormalizer.matches(query.role!, user.role),
       );
     }
 
@@ -179,11 +197,13 @@ export class UsersService {
       }
     } catch (error) {
       if (error instanceof NotFoundException) throw error;
-      this.logger.warn(`Error en PostgreSQL, usando fallback: ${error.message}`);
+      this.logger.warn(
+        `Error en PostgreSQL, usando fallback: ${error.message}`,
+      );
     }
 
     // Fallback in-memory
-    const user = this.users.find(user => user.id === id);
+    const user = this.users.find((user) => user.id === id);
     if (!user) {
       throw new NotFoundException({
         code: 'USER_NOT_FOUND',
@@ -197,7 +217,7 @@ export class UsersService {
   async update(id: string, updateUserDto: UpdateUserDto): Promise<User> {
     this.logger.log(`Actualizando usuario: ${id}`);
 
-    const userIndex = this.users.findIndex(user => user.id === id);
+    const userIndex = this.users.findIndex((user) => user.id === id);
     if (userIndex === -1) {
       throw new NotFoundException({
         code: 'USER_NOT_FOUND',
@@ -207,7 +227,9 @@ export class UsersService {
 
     // Verificar email único si se está actualizando
     if (updateUserDto.email) {
-      const existingUser = this.users.find(user => user.email === updateUserDto.email && user.id !== id);
+      const existingUser = this.users.find(
+        (user) => user.email === updateUserDto.email && user.id !== id,
+      );
       if (existingUser) {
         throw new ConflictException({
           code: 'EMAIL_ALREADY_EXISTS',
@@ -231,7 +253,7 @@ export class UsersService {
   async remove(id: string): Promise<void> {
     this.logger.log(`Eliminando usuario: ${id}`);
 
-    const userIndex = this.users.findIndex(user => user.id === id);
+    const userIndex = this.users.findIndex((user) => user.id === id);
     if (userIndex === -1) {
       throw new NotFoundException({
         code: 'USER_NOT_FOUND',
@@ -252,11 +274,13 @@ export class UsersService {
         return await this.userRepository.findOne({ where: { email } });
       }
     } catch (error) {
-      this.logger.warn(`Error en PostgreSQL, usando fallback: ${error.message}`);
+      this.logger.warn(
+        `Error en PostgreSQL, usando fallback: ${error.message}`,
+      );
     }
 
     // Fallback in-memory
-    return this.users.find(user => user.email === email) || null;
+    return this.users.find((user) => user.email === email) || null;
   }
 
   async findByRole(role: string): Promise<User[]> {
@@ -266,15 +290,17 @@ export class UsersService {
       if (this.userRepository) {
         const normalizedRole = TextNormalizer.normalize(role);
         return await this.userRepository.find({
-          where: { role: Like(`%${normalizedRole}%`) }
+          where: { role: Like(`%${normalizedRole}%`) },
         });
       }
     } catch (error) {
-      this.logger.warn(`Error en PostgreSQL, usando fallback: ${error.message}`);
+      this.logger.warn(
+        `Error en PostgreSQL, usando fallback: ${error.message}`,
+      );
     }
 
-    return this.users.filter(user =>
-      user.role && TextNormalizer.matches(role, user.role)
+    return this.users.filter(
+      (user) => user.role && TextNormalizer.matches(role, user.role),
     );
   }
 }

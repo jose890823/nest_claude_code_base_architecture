@@ -35,7 +35,9 @@ class MarketDataWebSocketClient {
 
   private readonly config: ConnectionConfig = {
     url: process.env.MARKET_DATA_WS_URL || 'ws://localhost:3000/market-data',
-    maxReconnectAttempts: parseInt(process.env.WS_MAX_RECONNECT_ATTEMPTS || '5'),
+    maxReconnectAttempts: parseInt(
+      process.env.WS_MAX_RECONNECT_ATTEMPTS || '5',
+    ),
     reconnectDelay: parseInt(process.env.WS_RECONNECT_DELAY || '5000'), // 5 segundos
     heartbeatInterval: parseInt(process.env.WS_HEARTBEAT_INTERVAL || '30000'), // 30 segundos
     messageQueueSize: parseInt(process.env.WS_MESSAGE_QUEUE_SIZE || '100'),
@@ -93,7 +95,6 @@ class MarketDataWebSocketClient {
           }
         }, 10000);
       });
-
     } catch (error) {
       console.error('❌ Error conectando:', error);
       throw error;
@@ -105,21 +106,29 @@ class MarketDataWebSocketClient {
    */
   private async attemptReconnect(): Promise<void> {
     if (this.reconnectAttempts >= this.config.maxReconnectAttempts) {
-      console.error(`❌ Máximo de ${this.config.maxReconnectAttempts} intentos de reconexión alcanzado`);
+      console.error(
+        `❌ Máximo de ${this.config.maxReconnectAttempts} intentos de reconexión alcanzado`,
+      );
       return;
     }
 
     this.reconnectAttempts++;
-    const delay = this.config.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1);
+    const delay =
+      this.config.reconnectDelay * Math.pow(2, this.reconnectAttempts - 1);
 
-    console.log(`🔄 Intento de reconexión ${this.reconnectAttempts}/${this.config.maxReconnectAttempts} en ${delay}ms`);
+    console.log(
+      `🔄 Intento de reconexión ${this.reconnectAttempts}/${this.config.maxReconnectAttempts} en ${delay}ms`,
+    );
 
-    await new Promise(resolve => setTimeout(resolve, delay));
+    await new Promise((resolve) => setTimeout(resolve, delay));
 
     try {
       await this.connect();
     } catch (error) {
-      console.error(`❌ Fallo intento de reconexión ${this.reconnectAttempts}:`, error);
+      console.error(
+        `❌ Fallo intento de reconexión ${this.reconnectAttempts}:`,
+        error,
+      );
       this.attemptReconnect(); // Intentar de nuevo
     }
   }
@@ -127,7 +136,10 @@ class MarketDataWebSocketClient {
   /**
    * 📡 Suscribirse a símbolos específicos
    */
-  subscribeToSymbols(symbols: string[], subscriptionType = 'price_stream'): void {
+  subscribeToSymbols(
+    symbols: string[],
+    subscriptionType = 'price_stream',
+  ): void {
     if (!this.isConnected || !this.socket) {
       console.warn('⚠️ No conectado, agregando a cola de mensajes');
       this.queueMessage('subscribe_symbols', { symbols, subscriptionType });
@@ -270,7 +282,9 @@ class MarketDataWebSocketClient {
   private handlePriceUpdate(data: { symbol: string; data: PriceUpdate }): void {
     const { symbol, data: priceData } = data;
 
-    console.log(`📈 ${symbol}: ${priceData.bid}/${priceData.ask} (spread: ${priceData.spread})`);
+    console.log(
+      `📈 ${symbol}: ${priceData.bid}/${priceData.ask} (spread: ${priceData.spread})`,
+    );
 
     // Aquí puedes agregar tu lógica de manejo de precios
     // Por ejemplo: guardar en base de datos, enviar a algoritmos de trading, etc.
@@ -339,7 +353,6 @@ async function main() {
     // Mantener la conexión activa
     console.log('✅ Cliente WebSocket Market Data iniciado');
     console.log('💡 Usa Ctrl+C para cerrar');
-
   } catch (error) {
     console.error('❌ Error iniciando cliente:', error);
     process.exit(1);

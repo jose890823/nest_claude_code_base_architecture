@@ -1,7 +1,12 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { IMarketDataProvider } from '../services/market-data.service';
 import { PriceDataDto, MarketStatus } from '../dto/price-data.dto';
-import { HistoricalDataQueryDto, HistoricalDataResponseDto, CandlestickDataDto, MarketSymbolDto } from '../dto/historical-data.dto';
+import {
+  HistoricalDataQueryDto,
+  HistoricalDataResponseDto,
+  CandlestickDataDto,
+  MarketSymbolDto,
+} from '../dto/historical-data.dto';
 import { TimeFrame } from '../dto/market-subscription.dto';
 
 interface TwelveDataConfig {
@@ -26,7 +31,9 @@ interface RequestQueue {
 }
 
 @Injectable()
-export class TwelveDataProviderService implements IMarketDataProvider, OnModuleDestroy {
+export class TwelveDataProviderService
+  implements IMarketDataProvider, OnModuleDestroy
+{
   readonly name = 'TwelveDataProvider';
   private readonly logger = new Logger(TwelveDataProviderService.name);
   private connected = false;
@@ -56,12 +63,34 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
 
   // Forex symbols mapping for validation
   private readonly SUPPORTED_SYMBOLS = new Set([
-    'EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD',
-    'EURGBP', 'EURJPY', 'EURCHF', 'EURAUD', 'EURCAD', 'EURNZD',
-    'GBPJPY', 'GBPCHF', 'GBPAUD', 'GBPCAD', 'GBPNZD',
-    'AUDJPY', 'AUDCHF', 'AUDCAD', 'AUDNZD',
-    'NZDJPY', 'NZDCHF', 'NZDCAD',
-    'CADJPY', 'CADCHF', 'CHFJPY'
+    'EURUSD',
+    'GBPUSD',
+    'USDJPY',
+    'USDCHF',
+    'AUDUSD',
+    'USDCAD',
+    'NZDUSD',
+    'EURGBP',
+    'EURJPY',
+    'EURCHF',
+    'EURAUD',
+    'EURCAD',
+    'EURNZD',
+    'GBPJPY',
+    'GBPCHF',
+    'GBPAUD',
+    'GBPCAD',
+    'GBPNZD',
+    'AUDJPY',
+    'AUDCHF',
+    'AUDCAD',
+    'AUDNZD',
+    'NZDJPY',
+    'NZDCHF',
+    'NZDCAD',
+    'CADJPY',
+    'CADCHF',
+    'CHFJPY',
   ]);
 
   isConnected(): boolean {
@@ -89,7 +118,9 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
       this.startCleanupInterval();
 
       this.logger.log('✅ TwelveDataProvider conectado exitosamente');
-      this.logger.log(`📊 Rate limit: ${this.config.rateLimit.requestsPerMinute} req/min`);
+      this.logger.log(
+        `📊 Rate limit: ${this.config.rateLimit.requestsPerMinute} req/min`,
+      );
     } catch (error) {
       this.logger.error('❌ Error conectando TwelveDataProvider:', error);
       throw error;
@@ -126,22 +157,28 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
         symbol: this.formatSymbolForTwelveData(symbol),
       });
 
-      this.logger.debug(`🔍 Respuesta de TwelveData para ${symbol}:`, JSON.stringify(data));
+      this.logger.debug(
+        `🔍 Respuesta de TwelveData para ${symbol}:`,
+        JSON.stringify(data),
+      );
 
       if (!data || (!data.price && !data.value)) {
-        throw new Error(`Datos de precio inválidos para ${symbol}: ${JSON.stringify(data)}`);
+        throw new Error(
+          `Datos de precio inválidos para ${symbol}: ${JSON.stringify(data)}`,
+        );
       }
 
       // Twelve Data can return price as 'price' or 'value', and as string or number
       const priceValue = data.price || data.value;
-      const price = typeof priceValue === 'string' ? parseFloat(priceValue) : priceValue;
+      const price =
+        typeof priceValue === 'string' ? parseFloat(priceValue) : priceValue;
 
       if (isNaN(price) || price <= 0) {
         throw new Error(`Precio inválido para ${symbol}: ${priceValue}`);
       }
       const spread = this.getTypicalSpread(symbol);
-      const bid = price - (spread / 2);
-      const ask = price + (spread / 2);
+      const bid = price - spread / 2;
+      const ask = price + spread / 2;
 
       return {
         symbol,
@@ -165,7 +202,7 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
     }
 
     // Return our curated list of supported forex symbols
-    return Array.from(this.SUPPORTED_SYMBOLS).map(symbol => ({
+    return Array.from(this.SUPPORTED_SYMBOLS).map((symbol) => ({
       symbol,
       description: this.getSymbolDescription(symbol),
       digits: symbol.includes('JPY') ? 3 : 5,
@@ -175,7 +212,9 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
     }));
   }
 
-  async getHistoricalData(query: HistoricalDataQueryDto): Promise<HistoricalDataResponseDto> {
+  async getHistoricalData(
+    query: HistoricalDataQueryDto,
+  ): Promise<HistoricalDataResponseDto> {
     if (!this.connected) {
       throw new Error('TwelveDataProvider no está conectado');
     }
@@ -217,7 +256,10 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
               tickCount: 0, // Not provided by Twelve Data
             };
           } catch (error) {
-            this.logger.warn(`Datos inválidos ignorados para ${query.symbol}:`, item);
+            this.logger.warn(
+              `Datos inválidos ignorados para ${query.symbol}:`,
+              item,
+            );
             return null;
           }
         })
@@ -235,7 +277,10 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
         retrievedAt: new Date(),
       };
     } catch (error) {
-      this.logger.error(`Error obteniendo datos históricos para ${query.symbol}:`, error);
+      this.logger.error(
+        `Error obteniendo datos históricos para ${query.symbol}:`,
+        error,
+      );
       throw error;
     }
   }
@@ -251,13 +296,16 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
     }
   }
 
-  private async makeRequest(endpoint: string, params: Record<string, any> = {}): Promise<any> {
+  private async makeRequest(
+    endpoint: string,
+    params: Record<string, any> = {},
+  ): Promise<any> {
     return new Promise((resolve, reject) => {
       const url = this.buildUrl(endpoint, params);
       const options: RequestInit = {
         method: 'GET',
         headers: {
-          'Accept': 'application/json',
+          Accept: 'application/json',
           'User-Agent': 'ForexBot/1.0',
         },
         signal: this.abortController?.signal,
@@ -365,7 +413,9 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
     const oneMinuteAgo = now - 60000;
 
     // Clean old requests from history
-    this.requestHistory = this.requestHistory.filter(timestamp => timestamp > oneMinuteAgo);
+    this.requestHistory = this.requestHistory.filter(
+      (timestamp) => timestamp > oneMinuteAgo,
+    );
 
     return this.requestHistory.length < this.config.rateLimit.requestsPerMinute;
   }
@@ -392,7 +442,9 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
     }
 
     const oneMinuteAgo = Date.now() - 60000;
-    const recentRequests = this.requestHistory.filter(timestamp => timestamp > oneMinuteAgo);
+    const recentRequests = this.requestHistory.filter(
+      (timestamp) => timestamp > oneMinuteAgo,
+    );
 
     if (recentRequests.length < this.config.rateLimit.requestsPerMinute) {
       return 100; // Small delay for burst
@@ -418,14 +470,16 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
 
   private cleanupOldRequests(): void {
     const oneHourAgo = Date.now() - 3600000;
-    this.requestHistory = this.requestHistory.filter(timestamp => timestamp > oneHourAgo);
+    this.requestHistory = this.requestHistory.filter(
+      (timestamp) => timestamp > oneHourAgo,
+    );
   }
 
   private cleanupStaleQueueItems(): void {
     const fiveMinutesAgo = Date.now() - 300000;
     const originalLength = this.requestQueue.length;
 
-    this.requestQueue = this.requestQueue.filter(request => {
+    this.requestQueue = this.requestQueue.filter((request) => {
       if (request.timestamp < fiveMinutesAgo) {
         request.reject(new Error('Request expired'));
         return false;
@@ -434,7 +488,9 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
     });
 
     if (originalLength !== this.requestQueue.length) {
-      this.logger.debug(`🧹 Limpieza: ${originalLength - this.requestQueue.length} requests expirados eliminados`);
+      this.logger.debug(
+        `🧹 Limpieza: ${originalLength - this.requestQueue.length} requests expirados eliminados`,
+      );
     }
   }
 
@@ -457,7 +513,7 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
     }
 
     // Reject all pending requests
-    this.requestQueue.forEach(request => {
+    this.requestQueue.forEach((request) => {
       request.reject(new Error('Provider disconnected'));
     });
 
@@ -505,34 +561,34 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
 
   private getSymbolDescription(symbol: string): string {
     const descriptions: Record<string, string> = {
-      'EURUSD': 'Euro vs US Dollar',
-      'GBPUSD': 'British Pound vs US Dollar',
-      'USDJPY': 'US Dollar vs Japanese Yen',
-      'USDCHF': 'US Dollar vs Swiss Franc',
-      'AUDUSD': 'Australian Dollar vs US Dollar',
-      'USDCAD': 'US Dollar vs Canadian Dollar',
-      'NZDUSD': 'New Zealand Dollar vs US Dollar',
-      'EURGBP': 'Euro vs British Pound',
-      'EURJPY': 'Euro vs Japanese Yen',
-      'EURCHF': 'Euro vs Swiss Franc',
-      'EURAUD': 'Euro vs Australian Dollar',
-      'EURCAD': 'Euro vs Canadian Dollar',
-      'EURNZD': 'Euro vs New Zealand Dollar',
-      'GBPJPY': 'British Pound vs Japanese Yen',
-      'GBPCHF': 'British Pound vs Swiss Franc',
-      'GBPAUD': 'British Pound vs Australian Dollar',
-      'GBPCAD': 'British Pound vs Canadian Dollar',
-      'GBPNZD': 'British Pound vs New Zealand Dollar',
-      'AUDJPY': 'Australian Dollar vs Japanese Yen',
-      'AUDCHF': 'Australian Dollar vs Swiss Franc',
-      'AUDCAD': 'Australian Dollar vs Canadian Dollar',
-      'AUDNZD': 'Australian Dollar vs New Zealand Dollar',
-      'NZDJPY': 'New Zealand Dollar vs Japanese Yen',
-      'NZDCHF': 'New Zealand Dollar vs Swiss Franc',
-      'NZDCAD': 'New Zealand Dollar vs Canadian Dollar',
-      'CADJPY': 'Canadian Dollar vs Japanese Yen',
-      'CADCHF': 'Canadian Dollar vs Swiss Franc',
-      'CHFJPY': 'Swiss Franc vs Japanese Yen',
+      EURUSD: 'Euro vs US Dollar',
+      GBPUSD: 'British Pound vs US Dollar',
+      USDJPY: 'US Dollar vs Japanese Yen',
+      USDCHF: 'US Dollar vs Swiss Franc',
+      AUDUSD: 'Australian Dollar vs US Dollar',
+      USDCAD: 'US Dollar vs Canadian Dollar',
+      NZDUSD: 'New Zealand Dollar vs US Dollar',
+      EURGBP: 'Euro vs British Pound',
+      EURJPY: 'Euro vs Japanese Yen',
+      EURCHF: 'Euro vs Swiss Franc',
+      EURAUD: 'Euro vs Australian Dollar',
+      EURCAD: 'Euro vs Canadian Dollar',
+      EURNZD: 'Euro vs New Zealand Dollar',
+      GBPJPY: 'British Pound vs Japanese Yen',
+      GBPCHF: 'British Pound vs Swiss Franc',
+      GBPAUD: 'British Pound vs Australian Dollar',
+      GBPCAD: 'British Pound vs Canadian Dollar',
+      GBPNZD: 'British Pound vs New Zealand Dollar',
+      AUDJPY: 'Australian Dollar vs Japanese Yen',
+      AUDCHF: 'Australian Dollar vs Swiss Franc',
+      AUDCAD: 'Australian Dollar vs Canadian Dollar',
+      AUDNZD: 'Australian Dollar vs New Zealand Dollar',
+      NZDJPY: 'New Zealand Dollar vs Japanese Yen',
+      NZDCHF: 'New Zealand Dollar vs Swiss Franc',
+      NZDCAD: 'New Zealand Dollar vs Canadian Dollar',
+      CADJPY: 'Canadian Dollar vs Japanese Yen',
+      CADCHF: 'Canadian Dollar vs Swiss Franc',
+      CHFJPY: 'Swiss Franc vs Japanese Yen',
     };
 
     return descriptions[symbol] || `${symbol} Currency Pair`;
@@ -540,37 +596,37 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
 
   private getTypicalSpread(symbol: string): number {
     const spreads: Record<string, number> = {
-      'EURUSD': 0.00015, // 1.5 pips
-      'GBPUSD': 0.00020, // 2.0 pips
-      'USDJPY': 0.015,   // 1.5 pips
-      'USDCHF': 0.00020, // 2.0 pips
-      'AUDUSD': 0.00018, // 1.8 pips
-      'USDCAD': 0.00020, // 2.0 pips
-      'NZDUSD': 0.00025, // 2.5 pips
-      'EURGBP': 0.00020, // 2.0 pips
-      'EURJPY': 0.020,   // 2.0 pips
-      'EURCHF': 0.00025, // 2.5 pips
-      'EURAUD': 0.00030, // 3.0 pips
-      'EURCAD': 0.00035, // 3.5 pips
-      'EURNZD': 0.00040, // 4.0 pips
-      'GBPJPY': 0.025,   // 2.5 pips
-      'GBPCHF': 0.00035, // 3.5 pips
-      'GBPAUD': 0.00040, // 4.0 pips
-      'GBPCAD': 0.00045, // 4.5 pips
-      'GBPNZD': 0.00050, // 5.0 pips
-      'AUDJPY': 0.020,   // 2.0 pips
-      'AUDCHF': 0.00030, // 3.0 pips
-      'AUDCAD': 0.00035, // 3.5 pips
-      'AUDNZD': 0.00040, // 4.0 pips
-      'NZDJPY': 0.025,   // 2.5 pips
-      'NZDCHF': 0.00040, // 4.0 pips
-      'NZDCAD': 0.00045, // 4.5 pips
-      'CADJPY': 0.025,   // 2.5 pips
-      'CADCHF': 0.00035, // 3.5 pips
-      'CHFJPY': 0.025,   // 2.5 pips
+      EURUSD: 0.00015, // 1.5 pips
+      GBPUSD: 0.0002, // 2.0 pips
+      USDJPY: 0.015, // 1.5 pips
+      USDCHF: 0.0002, // 2.0 pips
+      AUDUSD: 0.00018, // 1.8 pips
+      USDCAD: 0.0002, // 2.0 pips
+      NZDUSD: 0.00025, // 2.5 pips
+      EURGBP: 0.0002, // 2.0 pips
+      EURJPY: 0.02, // 2.0 pips
+      EURCHF: 0.00025, // 2.5 pips
+      EURAUD: 0.0003, // 3.0 pips
+      EURCAD: 0.00035, // 3.5 pips
+      EURNZD: 0.0004, // 4.0 pips
+      GBPJPY: 0.025, // 2.5 pips
+      GBPCHF: 0.00035, // 3.5 pips
+      GBPAUD: 0.0004, // 4.0 pips
+      GBPCAD: 0.00045, // 4.5 pips
+      GBPNZD: 0.0005, // 5.0 pips
+      AUDJPY: 0.02, // 2.0 pips
+      AUDCHF: 0.0003, // 3.0 pips
+      AUDCAD: 0.00035, // 3.5 pips
+      AUDNZD: 0.0004, // 4.0 pips
+      NZDJPY: 0.025, // 2.5 pips
+      NZDCHF: 0.0004, // 4.0 pips
+      NZDCAD: 0.00045, // 4.5 pips
+      CADJPY: 0.025, // 2.5 pips
+      CADCHF: 0.00035, // 3.5 pips
+      CHFJPY: 0.025, // 2.5 pips
     };
 
-    return spreads[symbol] || 0.00030; // Default 3.0 pips
+    return spreads[symbol] || 0.0003; // Default 3.0 pips
   }
 
   private estimateVolume(): number {
@@ -600,7 +656,9 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
    */
   async subscribeToSymbol(symbol: string): Promise<void> {
     this.validateSymbol(symbol);
-    this.logger.debug(`📡 Suscripción a ${symbol} registrada (TwelveData usa polling)`);
+    this.logger.debug(
+      `📡 Suscripción a ${symbol} registrada (TwelveData usa polling)`,
+    );
   }
 
   /**
@@ -612,6 +670,6 @@ export class TwelveDataProviderService implements IMarketDataProvider, OnModuleD
   }
 
   private delay(ms: number): Promise<void> {
-    return new Promise(resolve => setTimeout(resolve, ms));
+    return new Promise((resolve) => setTimeout(resolve, ms));
   }
 }

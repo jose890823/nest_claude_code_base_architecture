@@ -36,7 +36,9 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 
           return dbConfig;
         } catch (error) {
-          logger.warn('⚠️  PostgreSQL no disponible, usando fallback in-memory');
+          logger.warn(
+            '⚠️  PostgreSQL no disponible, usando fallback in-memory',
+          );
           logger.error(`Error: ${error.message}`);
 
           // Retornar configuración básica que permita el módulo cargar
@@ -62,6 +64,8 @@ export class DatabaseModule {
 
   constructor() {
     DatabaseModule.logger.log('💾 DatabaseModule inicializado');
-    DatabaseModule.logger.log('🔧 PostgreSQL configurado con fallback automático');
+    DatabaseModule.logger.log(
+      '🔧 PostgreSQL configurado con fallback automático',
+    );
   }
 }

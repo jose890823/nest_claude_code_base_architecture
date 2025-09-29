@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsArray, IsEnum, IsOptional, IsBoolean } from 'class-validator';
+import {
+  IsString,
+  IsArray,
+  IsEnum,
+  IsOptional,
+  IsBoolean,
+} from 'class-validator';
 
 export enum SubscriptionType {
   PRICE_STREAM = 'price_stream',

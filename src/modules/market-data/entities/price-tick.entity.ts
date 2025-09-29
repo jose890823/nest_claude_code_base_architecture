@@ -1,4 +1,10 @@
-import { Entity, PrimaryGeneratedColumn, Column, Index, CreateDateColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  Index,
+  CreateDateColumn,
+} from 'typeorm';
 import { ApiProperty } from '@nestjs/swagger';
 
 @Entity('price_ticks')
@@ -22,7 +28,7 @@ export class PriceTickEntity {
 
   @ApiProperty({
     description: 'Precio del tick',
-    example: 1.08460,
+    example: 1.0846,
   })
   @Column('decimal', { precision: 10, scale: 5 })
   price: number;
@@ -43,7 +49,7 @@ export class PriceTickEntity {
 
   @ApiProperty({
     description: 'Spread en el momento del tick',
-    example: 0.00020,
+    example: 0.0002,
   })
   @Column('decimal', { precision: 8, scale: 5, nullable: true })
   spread?: number;
@@ -70,7 +76,7 @@ export class PriceTickEntity {
   @Column({
     type: 'enum',
     enum: ['open', 'closed', 'pre_market', 'post_market'],
-    default: 'open'
+    default: 'open',
   })
   marketStatus: 'open' | 'closed' | 'pre_market' | 'post_market';
 

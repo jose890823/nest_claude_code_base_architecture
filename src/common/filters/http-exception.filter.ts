@@ -28,14 +28,20 @@ export class HttpExceptionFilter implements ExceptionFilter {
       };
     }
 
-    const errorMessage = typeof errorResponse === 'string' ? errorResponse : errorResponse.message;
-    const errorCode = typeof errorResponse === 'object' && errorResponse.code ? errorResponse.code : 'HTTP_ERROR';
+    const errorMessage =
+      typeof errorResponse === 'string' ? errorResponse : errorResponse.message;
+    const errorCode =
+      typeof errorResponse === 'object' && errorResponse.code
+        ? errorResponse.code
+        : 'HTTP_ERROR';
 
     response.status(status).json({
       success: false,
       error: {
         code: errorCode,
-        message: Array.isArray(errorMessage) ? errorMessage.join(', ') : errorMessage,
+        message: Array.isArray(errorMessage)
+          ? errorMessage.join(', ')
+          : errorMessage,
         details: typeof errorResponse === 'object' ? errorResponse : undefined,
       },
       timestamp: new Date().toISOString(),

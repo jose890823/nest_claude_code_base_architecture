@@ -1,5 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNumber, IsDate, IsEnum, IsOptional, IsInt } from 'class-validator';
+import {
+  IsString,
+  IsNumber,
+  IsDate,
+  IsEnum,
+  IsOptional,
+  IsInt,
+} from 'class-validator';
 import { Transform } from 'class-transformer';
 import { TimeFrame } from './market-subscription.dto';
 
@@ -104,28 +111,28 @@ export class CandlestickDataDto {
 
   @ApiProperty({
     description: 'Precio de apertura',
-    example: 1.08450,
+    example: 1.0845,
   })
   @IsNumber()
   open: number;
 
   @ApiProperty({
     description: 'Precio máximo',
-    example: 1.08520,
+    example: 1.0852,
   })
   @IsNumber()
   high: number;
 
   @ApiProperty({
     description: 'Precio mínimo',
-    example: 1.08420,
+    example: 1.0842,
   })
   @IsNumber()
   low: number;
 
   @ApiProperty({
     description: 'Precio de cierre',
-    example: 1.08480,
+    example: 1.0848,
   })
   @IsNumber()
   close: number;
@@ -227,7 +234,7 @@ export class MarketSymbolDto {
 
   @ApiProperty({
     description: 'Tamaño del pip',
-    example: 0.00010,
+    example: 0.0001,
   })
   @IsNumber()
   pipSize: number;

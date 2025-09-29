@@ -1,7 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { IMarketDataProvider } from '../services/market-data.service';
 import { PriceDataDto, MarketStatus } from '../dto/price-data.dto';
-import { HistoricalDataQueryDto, HistoricalDataResponseDto, CandlestickDataDto, MarketSymbolDto } from '../dto/historical-data.dto';
+import {
+  HistoricalDataQueryDto,
+  HistoricalDataResponseDto,
+  CandlestickDataDto,
+  MarketSymbolDto,
+} from '../dto/historical-data.dto';
 import { TimeFrame } from '../dto/market-subscription.dto';
 
 @Injectable()
@@ -18,7 +23,7 @@ export class MockProviderService implements IMarketDataProvider {
       symbol: 'EURUSD',
       description: 'Euro vs US Dollar',
       digits: 5,
-      pipSize: 0.00010,
+      pipSize: 0.0001,
       typicalSpread: 1.5,
       tradingEnabled: true,
     },
@@ -26,7 +31,7 @@ export class MockProviderService implements IMarketDataProvider {
       symbol: 'GBPUSD',
       description: 'British Pound vs US Dollar',
       digits: 5,
-      pipSize: 0.00010,
+      pipSize: 0.0001,
       typicalSpread: 2.0,
       tradingEnabled: true,
     },
@@ -34,7 +39,7 @@ export class MockProviderService implements IMarketDataProvider {
       symbol: 'USDJPY',
       description: 'US Dollar vs Japanese Yen',
       digits: 3,
-      pipSize: 0.010,
+      pipSize: 0.01,
       typicalSpread: 1.8,
       tradingEnabled: true,
     },
@@ -42,7 +47,7 @@ export class MockProviderService implements IMarketDataProvider {
       symbol: 'USDCHF',
       description: 'US Dollar vs Swiss Franc',
       digits: 5,
-      pipSize: 0.00010,
+      pipSize: 0.0001,
       typicalSpread: 2.2,
       tradingEnabled: true,
     },
@@ -50,18 +55,18 @@ export class MockProviderService implements IMarketDataProvider {
       symbol: 'AUDUSD',
       description: 'Australian Dollar vs US Dollar',
       digits: 5,
-      pipSize: 0.00010,
+      pipSize: 0.0001,
       typicalSpread: 1.9,
       tradingEnabled: true,
     },
   ];
 
   private readonly BASE_PRICES: Record<string, number> = {
-    'EURUSD': 1.08500,
-    'GBPUSD': 1.26800,
-    'USDJPY': 149.50,
-    'USDCHF': 0.88200,
-    'AUDUSD': 0.66400,
+    EURUSD: 1.085,
+    GBPUSD: 1.268,
+    USDJPY: 149.5,
+    USDCHF: 0.882,
+    AUDUSD: 0.664,
   };
 
   isConnected(): boolean {
@@ -77,7 +82,7 @@ export class MockProviderService implements IMarketDataProvider {
     this.logger.log('🔌 Conectando MockProvider...');
 
     // Simular tiempo de conexión
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    await new Promise((resolve) => setTimeout(resolve, 1000));
 
     this.connected = true;
     this.startPriceSimulation();
@@ -128,15 +133,17 @@ export class MockProviderService implements IMarketDataProvider {
       return null;
     }
 
-    const symbolInfo = this.MOCK_SYMBOLS.find(s => s.symbol === symbol);
-    const spread = symbolInfo ? symbolInfo.typicalSpread * symbolInfo.pipSize : 0.00020;
+    const symbolInfo = this.MOCK_SYMBOLS.find((s) => s.symbol === symbol);
+    const spread = symbolInfo
+      ? symbolInfo.typicalSpread * symbolInfo.pipSize
+      : 0.0002;
 
     // Generar precio con variación aleatoria
     const variation = (Math.random() - 0.5) * 0.001; // Variación de ±0.1%
-    const currentPrice = basePrice + (basePrice * variation);
+    const currentPrice = basePrice + basePrice * variation;
 
-    const bid = currentPrice - (spread / 2);
-    const ask = currentPrice + (spread / 2);
+    const bid = currentPrice - spread / 2;
+    const ask = currentPrice + spread / 2;
 
     return {
       symbol,
@@ -150,7 +157,9 @@ export class MockProviderService implements IMarketDataProvider {
     };
   }
 
-  async getHistoricalData(query: HistoricalDataQueryDto): Promise<HistoricalDataResponseDto> {
+  async getHistoricalData(
+    query: HistoricalDataQueryDto,
+  ): Promise<HistoricalDataResponseDto> {
     if (!this.connected) {
       throw new Error('MockProvider no está conectado');
     }
@@ -166,7 +175,7 @@ export class MockProviderService implements IMarketDataProvider {
       query.timeFrame,
       query.startDate,
       query.endDate,
-      query.limit
+      query.limit,
     );
 
     return {
@@ -193,19 +202,27 @@ export class MockProviderService implements IMarketDataProvider {
 
   private startPriceSimulation(): void {
     // Generar actualizaciones de precio cada 1-3 segundos
-    this.priceUpdateInterval = setInterval(async () => {
-      for (const symbol of this.subscribedSymbols) {
-        try {
-          const price = await this.getCurrentPrice(symbol);
-          if (price) {
-            // Aquí se podría emitir el evento a los suscriptores
-            this.logger.debug(`📈 Precio simulado para ${symbol}: ${price.bid}/${price.ask}`);
+    this.priceUpdateInterval = setInterval(
+      async () => {
+        for (const symbol of this.subscribedSymbols) {
+          try {
+            const price = await this.getCurrentPrice(symbol);
+            if (price) {
+              // Aquí se podría emitir el evento a los suscriptores
+              this.logger.debug(
+                `📈 Precio simulado para ${symbol}: ${price.bid}/${price.ask}`,
+              );
+            }
+          } catch (error) {
+            this.logger.error(
+              `Error generando precio simulado para ${symbol}:`,
+              error,
+            );
           }
-        } catch (error) {
-          this.logger.error(`Error generando precio simulado para ${symbol}:`, error);
         }
-      }
-    }, Math.random() * 2000 + 1000); // Entre 1-3 segundos
+      },
+      Math.random() * 2000 + 1000,
+    ); // Entre 1-3 segundos
   }
 
   private stopPriceSimulation(): void {
@@ -220,7 +237,7 @@ export class MockProviderService implements IMarketDataProvider {
     timeFrame: TimeFrame,
     startDate?: Date,
     endDate?: Date,
-    limit?: number
+    limit?: number,
   ): CandlestickDataDto[] {
     const candlesticks: CandlestickDataDto[] = [];
     const maxCandles = Math.min(limit || 100, 1000);
@@ -230,7 +247,8 @@ export class MockProviderService implements IMarketDataProvider {
 
     // Determinar fecha de inicio y fin
     const end = endDate || new Date();
-    const start = startDate || new Date(end.getTime() - (maxCandles * intervalMs));
+    const start =
+      startDate || new Date(end.getTime() - maxCandles * intervalMs);
 
     let currentTime = new Date(start);
     let currentPrice = basePrice;
@@ -239,7 +257,7 @@ export class MockProviderService implements IMarketDataProvider {
       // Generar variación para la vela
       const variation = (Math.random() - 0.5) * 0.002; // ±0.2%
       const open = currentPrice;
-      const close = open + (open * variation);
+      const close = open + open * variation;
 
       // Generar high y low
       const range = Math.abs(close - open) * (1 + Math.random());

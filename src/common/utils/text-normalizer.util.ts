@@ -28,7 +28,11 @@ export class TextNormalizer {
     return normalizedTarget.includes(normalizedSearch);
   }
 
-  static fuzzyMatch(searchTerm: string, targetText: string, threshold: number = 0.6): boolean {
+  static fuzzyMatch(
+    searchTerm: string,
+    targetText: string,
+    threshold: number = 0.6,
+  ): boolean {
     if (!searchTerm || !targetText) {
       return false;
     }
@@ -40,7 +44,10 @@ export class TextNormalizer {
       return true;
     }
 
-    const similarity = this.calculateSimilarity(normalizedSearch, normalizedTarget);
+    const similarity = this.calculateSimilarity(
+      normalizedSearch,
+      normalizedTarget,
+    );
     return similarity >= threshold;
   }
 
@@ -75,7 +82,7 @@ export class TextNormalizer {
           matrix[i][j] = Math.min(
             matrix[i - 1][j - 1] + 1,
             matrix[i][j - 1] + 1,
-            matrix[i - 1][j] + 1
+            matrix[i - 1][j] + 1,
           );
         }
       }

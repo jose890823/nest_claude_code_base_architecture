@@ -28,9 +28,10 @@ export class ModuleLoaderService {
       return [];
     }
 
-    const moduleDirectories = fs.readdirSync(modulesPath, { withFileTypes: true })
-      .filter(dirent => dirent.isDirectory())
-      .map(dirent => dirent.name);
+    const moduleDirectories = fs
+      .readdirSync(modulesPath, { withFileTypes: true })
+      .filter((dirent) => dirent.isDirectory())
+      .map((dirent) => dirent.name);
 
     const moduleInfos: ModuleInfo[] = [];
 
@@ -42,7 +43,9 @@ export class ModuleLoaderService {
           this.loadedModules.set(moduleDir, moduleInfo);
         }
       } catch (error) {
-        this.logger.warn(`Error cargando módulo ${moduleDir}: ${error.message}`);
+        this.logger.warn(
+          `Error cargando módulo ${moduleDir}: ${error.message}`,
+        );
         const failedModuleInfo: ModuleInfo = {
           name: moduleDir,
           path: path.join(modulesPath, moduleDir),
@@ -58,13 +61,16 @@ export class ModuleLoaderService {
     return moduleInfos;
   }
 
-  private async loadModule(moduleDir: string, modulesPath: string): Promise<ModuleInfo | null> {
+  private async loadModule(
+    moduleDir: string,
+    modulesPath: string,
+  ): Promise<ModuleInfo | null> {
     const modulePath = path.join(modulesPath, moduleDir);
     const moduleFiles = [
       `${moduleDir}.module.ts`,
       `${moduleDir}.module.js`,
       'index.ts',
-      'index.js'
+      'index.js',
     ];
 
     let moduleFilePath: string | null = null;
@@ -78,21 +84,27 @@ export class ModuleLoaderService {
     }
 
     if (!moduleFilePath) {
-      throw new Error(`No se encontró archivo de módulo válido en ${modulePath}`);
+      throw new Error(
+        `No se encontró archivo de módulo válido en ${modulePath}`,
+      );
     }
 
     try {
       const moduleExport = await import(moduleFilePath);
-      const ModuleClass = moduleExport.default ||
-                          moduleExport[`${this.capitalize(moduleDir)}Module`] ||
-                          Object.values(moduleExport).find(exp =>
-                            typeof exp === 'function' &&
-                            exp.name &&
-                            exp.name.includes('Module')
-                          );
+      const ModuleClass =
+        moduleExport.default ||
+        moduleExport[`${this.capitalize(moduleDir)}Module`] ||
+        Object.values(moduleExport).find(
+          (exp) =>
+            typeof exp === 'function' &&
+            exp.name &&
+            exp.name.includes('Module'),
+        );
 
       if (!ModuleClass) {
-        throw new Error(`No se encontró clase de módulo válida en ${moduleFilePath}`);
+        throw new Error(
+          `No se encontró clase de módulo válida en ${moduleFilePath}`,
+        );
       }
 
       return {
@@ -119,7 +131,10 @@ export class ModuleLoaderService {
     return moduleInfo?.loaded === true;
   }
 
-  async getService<T>(moduleName: string, serviceToken: string | Type<T>): Promise<T | null> {
+  async getService<T>(
+    moduleName: string,
+    serviceToken: string | Type<T>,
+  ): Promise<T | null> {
     const moduleInfo = this.getLoadedModule(moduleName);
 
     if (!moduleInfo?.loaded) {
@@ -130,7 +145,9 @@ export class ModuleLoaderService {
     try {
       return this.moduleRef.get(serviceToken, { strict: false });
     } catch (error) {
-      this.logger.warn(`Servicio ${serviceToken.toString()} no encontrado en módulo ${moduleName}: ${error.message}`);
+      this.logger.warn(
+        `Servicio ${serviceToken.toString()} no encontrado en módulo ${moduleName}: ${error.message}`,
+      );
       return null;
     }
   }

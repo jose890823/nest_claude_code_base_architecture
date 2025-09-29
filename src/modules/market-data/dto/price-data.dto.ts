@@ -1,5 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { IsString, IsNumber, IsDate, IsEnum, IsOptional } from 'class-validator';
+import {
+  IsString,
+  IsNumber,
+  IsDate,
+  IsEnum,
+  IsOptional,
+} from 'class-validator';
 
 export enum MarketStatus {
   OPEN = 'open',
@@ -18,21 +24,21 @@ export class PriceDataDto {
 
   @ApiProperty({
     description: 'Precio de compra (bid)',
-    example: 1.08450,
+    example: 1.0845,
   })
   @IsNumber()
   bid: number;
 
   @ApiProperty({
     description: 'Precio de venta (ask)',
-    example: 1.08470,
+    example: 1.0847,
   })
   @IsNumber()
   ask: number;
 
   @ApiProperty({
     description: 'Spread entre bid y ask',
-    example: 0.00020,
+    example: 0.0002,
   })
   @IsNumber()
   spread: number;
@@ -86,7 +92,7 @@ export class PriceTickDto {
 
   @ApiProperty({
     description: 'Precio del tick',
-    example: 1.08460,
+    example: 1.0846,
   })
   @IsNumber()
   price: number;

@@ -1,4 +1,11 @@
-import { Entity, PrimaryGeneratedColumn, Column, Index, CreateDateColumn, UpdateDateColumn } from 'typeorm';
+import {
+  Entity,
+  PrimaryGeneratedColumn,
+  Column,
+  Index,
+  CreateDateColumn,
+  UpdateDateColumn,
+} from 'typeorm';
 import { ApiProperty } from '@nestjs/swagger';
 
 @Entity('market_sessions')
@@ -44,28 +51,28 @@ export class MarketSessionEntity {
 
   @ApiProperty({
     description: 'Precio de apertura',
-    example: 1.08450,
+    example: 1.0845,
   })
   @Column('decimal', { precision: 10, scale: 5, nullable: true })
   openPrice?: number;
 
   @ApiProperty({
     description: 'Precio de cierre',
-    example: 1.08580,
+    example: 1.0858,
   })
   @Column('decimal', { precision: 10, scale: 5, nullable: true })
   closePrice?: number;
 
   @ApiProperty({
     description: 'Precio máximo de la sesión',
-    example: 1.08620,
+    example: 1.0862,
   })
   @Column('decimal', { precision: 10, scale: 5, nullable: true })
   highPrice?: number;
 
   @ApiProperty({
     description: 'Precio mínimo de la sesión',
-    example: 1.08380,
+    example: 1.0838,
   })
   @Column('decimal', { precision: 10, scale: 5, nullable: true })
   lowPrice?: number;
@@ -98,7 +105,7 @@ export class MarketSessionEntity {
   @Column({
     type: 'enum',
     enum: ['scheduled', 'open', 'closed', 'cancelled'],
-    default: 'scheduled'
+    default: 'scheduled',
   })
   @Index()
   status: 'scheduled' | 'open' | 'closed' | 'cancelled';
@@ -147,7 +154,8 @@ export class MarketSessionEntity {
 
   @ApiProperty({
     description: 'Metadatos adicionales de la sesión',
-    example: '{"volatility": "high", "news_events": ["ECB_Meeting", "NFP_Release"]}',
+    example:
+      '{"volatility": "high", "news_events": ["ECB_Meeting", "NFP_Release"]}',
   })
   @Column('jsonb', { nullable: true })
   metadata?: Record<string, any>;

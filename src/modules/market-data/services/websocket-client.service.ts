@@ -1,5 +1,13 @@
 import { Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
-import { WebSocketGateway, WebSocketServer, SubscribeMessage, MessageBody, ConnectedSocket, OnGatewayConnection, OnGatewayDisconnect } from '@nestjs/websockets';
+import {
+  WebSocketGateway,
+  WebSocketServer,
+  SubscribeMessage,
+  MessageBody,
+  ConnectedSocket,
+  OnGatewayConnection,
+  OnGatewayDisconnect,
+} from '@nestjs/websockets';
 import { Server, Socket } from 'socket.io';
 import { PriceDataDto } from '../dto/price-data.dto';
 
@@ -37,7 +45,9 @@ interface ClientInfo {
   maxHttpBufferSize: 1e6, // 1MB max message size
   transports: ['websocket'], // Solo WebSocket, no polling
 })
-export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnection, OnGatewayDisconnect {
+export class WebsocketClientService
+  implements OnModuleDestroy, OnGatewayConnection, OnGatewayDisconnect
+{
   @WebSocketServer()
   server: Server;
 
@@ -48,11 +58,19 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
   private isInitialized = false;
 
   // 🔒 CONFIGURACIÓN DE SEGURIDAD
-  private readonly MAX_CONNECTIONS = parseInt(process.env.WS_MAX_CONNECTIONS || '100');
-  private readonly MAX_SUBSCRIPTIONS_PER_CLIENT = parseInt(process.env.WS_MAX_SUBSCRIPTIONS || '10');
-  private readonly MAX_SYMBOLS_PER_CLIENT = parseInt(process.env.WS_MAX_SYMBOLS || '20');
+  private readonly MAX_CONNECTIONS = parseInt(
+    process.env.WS_MAX_CONNECTIONS || '100',
+  );
+  private readonly MAX_SUBSCRIPTIONS_PER_CLIENT = parseInt(
+    process.env.WS_MAX_SUBSCRIPTIONS || '10',
+  );
+  private readonly MAX_SYMBOLS_PER_CLIENT = parseInt(
+    process.env.WS_MAX_SYMBOLS || '20',
+  );
   private readonly RATE_LIMIT_WINDOW = 60000; // 1 minuto
-  private readonly RATE_LIMIT_MAX_MESSAGES = parseInt(process.env.WS_RATE_LIMIT || '30');
+  private readonly RATE_LIMIT_MAX_MESSAGES = parseInt(
+    process.env.WS_RATE_LIMIT || '30',
+  );
   private readonly HEARTBEAT_INTERVAL = 30000; // 30 segundos
   private readonly CLIENT_TIMEOUT = 120000; // 2 minutos sin actividad
   private readonly CLEANUP_INTERVAL = 60000; // Limpieza cada minuto
@@ -70,7 +88,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
 
     this.isInitialized = true;
     this.logger.log('✅ WebSocket Market Data Service inicializado');
-    this.logger.log(`🔒 Límites configurados: ${this.MAX_CONNECTIONS} conexiones, ${this.MAX_SUBSCRIPTIONS_PER_CLIENT} suscripciones/cliente`);
+    this.logger.log(
+      `🔒 Límites configurados: ${this.MAX_CONNECTIONS} conexiones, ${this.MAX_SUBSCRIPTIONS_PER_CLIENT} suscripciones/cliente`,
+    );
   }
 
   async onModuleDestroy(): Promise<void> {
@@ -105,7 +125,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
     try {
       // 🔒 Verificar límite de conexiones
       if (this.clientsInfo.size >= this.MAX_CONNECTIONS) {
-        this.logger.warn(`🚫 Conexión rechazada: límite de ${this.MAX_CONNECTIONS} conexiones alcanzado`);
+        this.logger.warn(
+          `🚫 Conexión rechazada: límite de ${this.MAX_CONNECTIONS} conexiones alcanzado`,
+        );
         client.emit('connection_rejected', {
           reason: 'MAX_CONNECTIONS_REACHED',
           message: 'Límite de conexiones alcanzado',
@@ -132,7 +154,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
       this.clientsInfo.set(client.id, clientInfo);
       this.socketSubscriptions.set(client.id, new Set());
 
-      this.logger.log(`👤 Cliente conectado: ${client.id} (${this.clientsInfo.size}/${this.MAX_CONNECTIONS})`);
+      this.logger.log(
+        `👤 Cliente conectado: ${client.id} (${this.clientsInfo.size}/${this.MAX_CONNECTIONS})`,
+      );
 
       // Configurar ping/pong automático
       client.on('pong', () => {
@@ -164,7 +188,6 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
           'error',
         ],
       });
-
     } catch (error) {
       this.logger.error(`❌ Error manejando nueva conexión:`, error);
       client.disconnect(true);
@@ -188,15 +211,18 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
       }
 
       if (removedSubscriptions.length > 0) {
-        this.logger.log(`🗑️ ${removedSubscriptions.length} suscripciones eliminadas por desconexión`);
+        this.logger.log(
+          `🗑️ ${removedSubscriptions.length} suscripciones eliminadas por desconexión`,
+        );
       }
 
       // Limpiar datos del cliente
       this.socketSubscriptions.delete(client.id);
       this.clientsInfo.delete(client.id);
 
-      this.logger.log(`📊 Conexiones activas: ${this.clientsInfo.size}/${this.MAX_CONNECTIONS}`);
-
+      this.logger.log(
+        `📊 Conexiones activas: ${this.clientsInfo.size}/${this.MAX_CONNECTIONS}`,
+      );
     } catch (error) {
       this.logger.error(`❌ Error manejando desconexión:`, error);
     }
@@ -250,7 +276,8 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
       }
 
       // Verificar límite de símbolos
-      const currentSymbols = this.socketSubscriptions.get(client.id) || new Set();
+      const currentSymbols =
+        this.socketSubscriptions.get(client.id) || new Set();
       if (currentSymbols.size + symbols.length > this.MAX_SYMBOLS_PER_CLIENT) {
         client.emit('error', {
           message: `Límite de ${this.MAX_SYMBOLS_PER_CLIENT} símbolos por cliente alcanzado`,
@@ -261,7 +288,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
       }
 
       // Validar formato de símbolos
-      const invalidSymbols = symbols.filter(symbol => !this.isValidSymbol(symbol));
+      const invalidSymbols = symbols.filter(
+        (symbol) => !this.isValidSymbol(symbol),
+      );
       if (invalidSymbols.length > 0) {
         client.emit('error', {
           message: `Símbolos inválidos: ${invalidSymbols.join(', ')}`,
@@ -288,7 +317,7 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
       this.subscriptions.set(subscriptionId, subscription);
 
       // Actualizar símbolos del socket
-      symbols.forEach(symbol => currentSymbols.add(symbol));
+      symbols.forEach((symbol) => currentSymbols.add(symbol));
       this.socketSubscriptions.set(client.id, currentSymbols);
 
       // Actualizar contador de suscripciones del cliente
@@ -309,8 +338,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
         },
       });
 
-      this.logger.log(`✅ Cliente ${client.id} suscrito a: ${symbols.join(', ')} (${clientInfo.subscriptionsCount}/${this.MAX_SUBSCRIPTIONS_PER_CLIENT})`);
-
+      this.logger.log(
+        `✅ Cliente ${client.id} suscrito a: ${symbols.join(', ')} (${clientInfo.subscriptionsCount}/${this.MAX_SUBSCRIPTIONS_PER_CLIENT})`,
+      );
     } catch (error) {
       this.logger.error(`Error en suscripción WebSocket:`, error);
       client.emit('error', {
@@ -345,13 +375,13 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
       // Remover símbolos de las suscripciones del cliente
       const clientSymbols = this.socketSubscriptions.get(client.id);
       if (clientSymbols) {
-        symbols.forEach(symbol => clientSymbols.delete(symbol));
+        symbols.forEach((symbol) => clientSymbols.delete(symbol));
 
         // Remover suscripciones que ya no tienen símbolos
         for (const [subscriptionId, subscription] of this.subscriptions) {
           if (subscription.socketId === client.id) {
-            const remainingSymbols = subscription.symbols.filter(
-              symbol => clientSymbols.has(symbol)
+            const remainingSymbols = subscription.symbols.filter((symbol) =>
+              clientSymbols.has(symbol),
             );
 
             if (remainingSymbols.length === 0) {
@@ -368,8 +398,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
         timestamp: new Date(),
       });
 
-      this.logger.log(`✅ Cliente ${client.id} desuscrito de: ${symbols.join(', ')}`);
-
+      this.logger.log(
+        `✅ Cliente ${client.id} desuscrito de: ${symbols.join(', ')}`,
+      );
     } catch (error) {
       this.logger.error(`Error en desuscripción WebSocket:`, error);
       client.emit('error', {
@@ -386,8 +417,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
    */
   @SubscribeMessage('get_subscription_status')
   handleGetSubscriptionStatus(@ConnectedSocket() client: Socket): void {
-    const clientSubscriptions = Array.from(this.subscriptions.values())
-      .filter(sub => sub.socketId === client.id);
+    const clientSubscriptions = Array.from(this.subscriptions.values()).filter(
+      (sub) => sub.socketId === client.id,
+    );
 
     const clientSymbols = this.socketSubscriptions.get(client.id) || new Set();
 
@@ -396,7 +428,7 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
       activeSubscriptions: clientSubscriptions.length,
       totalSymbols: clientSymbols.size,
       symbols: Array.from(clientSymbols),
-      subscriptions: clientSubscriptions.map(sub => ({
+      subscriptions: clientSubscriptions.map((sub) => ({
         subscriptionId: sub.subscriptionId,
         symbols: sub.symbols,
         connectedAt: sub.connectedAt,
@@ -429,11 +461,12 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
 
       // Actualizar símbolos del socket
       const clientSymbols = this.socketSubscriptions.get(socketId) || new Set();
-      symbols.forEach(symbol => clientSymbols.add(symbol));
+      symbols.forEach((symbol) => clientSymbols.add(symbol));
       this.socketSubscriptions.set(socketId, clientSymbols);
 
-      this.logger.log(`✅ Suscripción ${subscriptionId} registrada para socket ${socketId}`);
-
+      this.logger.log(
+        `✅ Suscripción ${subscriptionId} registrada para socket ${socketId}`,
+      );
     } catch (error) {
       this.logger.error(`Error registrando suscripción:`, error);
       throw error;
@@ -448,9 +481,13 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
       const subscription = this.subscriptions.get(subscriptionId);
       if (subscription) {
         // Remover símbolos del socket
-        const clientSymbols = this.socketSubscriptions.get(subscription.socketId);
+        const clientSymbols = this.socketSubscriptions.get(
+          subscription.socketId,
+        );
         if (clientSymbols) {
-          subscription.symbols.forEach(symbol => clientSymbols.delete(symbol));
+          subscription.symbols.forEach((symbol) =>
+            clientSymbols.delete(symbol),
+          );
         }
 
         this.subscriptions.delete(subscriptionId);
@@ -465,7 +502,10 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
   /**
    * Difunde actualización de precio a clientes suscritos
    */
-  async broadcastPriceUpdate(symbol: string, priceData: PriceDataDto): Promise<void> {
+  async broadcastPriceUpdate(
+    symbol: string,
+    priceData: PriceDataDto,
+  ): Promise<void> {
     try {
       // Encontrar todos los sockets suscritos a este símbolo
       const subscribedSockets = new Set<string>();
@@ -492,17 +532,23 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
         this.server.to(socketId).emit('price_update', updateMessage);
       }
 
-      this.logger.debug(`📡 Precio de ${symbol} enviado a ${subscribedSockets.size} clientes`);
-
+      this.logger.debug(
+        `📡 Precio de ${symbol} enviado a ${subscribedSockets.size} clientes`,
+      );
     } catch (error) {
-      this.logger.error(`Error difundiendo actualización de precio para ${symbol}:`, error);
+      this.logger.error(
+        `Error difundiendo actualización de precio para ${symbol}:`,
+        error,
+      );
     }
   }
 
   /**
    * Difunde estado del mercado
    */
-  async broadcastMarketStatus(status: 'open' | 'closed' | 'pre_market' | 'post_market'): Promise<void> {
+  async broadcastMarketStatus(
+    status: 'open' | 'closed' | 'pre_market' | 'post_market',
+  ): Promise<void> {
     try {
       const statusMessage = {
         event: 'market_status',
@@ -511,8 +557,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
       };
 
       this.server.emit('market_status', statusMessage);
-      this.logger.log(`📡 Estado de mercado "${status}" difundido a todos los clientes`);
-
+      this.logger.log(
+        `📡 Estado de mercado "${status}" difundido a todos los clientes`,
+      );
     } catch (error) {
       this.logger.error(`Error difundiendo estado de mercado:`, error);
     }
@@ -527,8 +574,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
       totalSubscriptions: this.subscriptions.size,
       connectedClients: this.socketSubscriptions.size,
       totalUniqueSymbols: new Set(
-        Array.from(this.socketSubscriptions.values())
-          .flatMap(symbols => Array.from(symbols))
+        Array.from(this.socketSubscriptions.values()).flatMap((symbols) =>
+          Array.from(symbols),
+        ),
       ).size,
     };
   }
@@ -560,12 +608,16 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
     // Resetear contador si ha pasado la ventana
     if (now > clientInfo.rateLimitReset) {
       clientInfo.messageCount = 0;
-      clientInfo.rateLimitReset = new Date(now.getTime() + this.RATE_LIMIT_WINDOW);
+      clientInfo.rateLimitReset = new Date(
+        now.getTime() + this.RATE_LIMIT_WINDOW,
+      );
     }
 
     // Verificar límite
     if (clientInfo.messageCount >= this.RATE_LIMIT_MAX_MESSAGES) {
-      const resetIn = Math.ceil((clientInfo.rateLimitReset.getTime() - now.getTime()) / 1000);
+      const resetIn = Math.ceil(
+        (clientInfo.rateLimitReset.getTime() - now.getTime()) / 1000,
+      );
 
       client.emit('rate_limit_exceeded', {
         message: `Límite de ${this.RATE_LIMIT_MAX_MESSAGES} mensajes por minuto excedido`,
@@ -604,7 +656,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
       this.performHeartbeat();
     }, this.HEARTBEAT_INTERVAL);
 
-    this.logger.log(`💓 Heartbeat iniciado (intervalo: ${this.HEARTBEAT_INTERVAL/1000}s)`);
+    this.logger.log(
+      `💓 Heartbeat iniciado (intervalo: ${this.HEARTBEAT_INTERVAL / 1000}s)`,
+    );
   }
 
   /**
@@ -643,7 +697,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
     }
 
     if (deadClients.length > 0) {
-      this.logger.log(`🧹 ${deadClients.length} clientes inactivos desconectados`);
+      this.logger.log(
+        `🧹 ${deadClients.length} clientes inactivos desconectados`,
+      );
     }
   }
 
@@ -655,7 +711,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
       this.performCleanup();
     }, this.CLEANUP_INTERVAL);
 
-    this.logger.log(`🧹 Timer de limpieza iniciado (intervalo: ${this.CLEANUP_INTERVAL/1000}s)`);
+    this.logger.log(
+      `🧹 Timer de limpieza iniciado (intervalo: ${this.CLEANUP_INTERVAL / 1000}s)`,
+    );
   }
 
   /**
@@ -691,7 +749,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
     }
 
     if (cleanedItems > 0) {
-      this.logger.log(`🧹 Limpieza automática: ${cleanedItems} elementos huérfanos eliminados`);
+      this.logger.log(
+        `🧹 Limpieza automática: ${cleanedItems} elementos huérfanos eliminados`,
+      );
     }
 
     // Log de estadísticas cada 5 minutos
@@ -718,7 +778,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
     this.socketSubscriptions.delete(socketId);
     this.clientsInfo.delete(socketId);
 
-    this.logger.debug(`🧹 Cliente ${socketId} limpiado: ${removedSubscriptions.length} suscripciones eliminadas`);
+    this.logger.debug(
+      `🧹 Cliente ${socketId} limpiado: ${removedSubscriptions.length} suscripciones eliminadas`,
+    );
   }
 
   /**
@@ -743,10 +805,14 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
     const stats = this.getDetailedStats();
 
     this.logger.log('\n📊 ===== WEBSOCKET STATS =====');
-    this.logger.log(`🔌 Conexiones: ${stats.connectedClients}/${this.MAX_CONNECTIONS}`);
+    this.logger.log(
+      `🔌 Conexiones: ${stats.connectedClients}/${this.MAX_CONNECTIONS}`,
+    );
     this.logger.log(`📡 Suscripciones activas: ${stats.totalSubscriptions}`);
     this.logger.log(`📈 Símbolos únicos: ${stats.totalUniqueSymbols}`);
-    this.logger.log(`💓 Clientes vivos: ${stats.aliveClients}/${stats.connectedClients}`);
+    this.logger.log(
+      `💓 Clientes vivos: ${stats.aliveClients}/${stats.connectedClients}`,
+    );
     this.logger.log(`🚫 Rate limits activos: ${stats.rateLimitedClients}`);
     this.logger.log('============================\n');
   }
@@ -761,7 +827,10 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
 
     for (const clientInfo of this.clientsInfo.values()) {
       if (clientInfo.isAlive) aliveClients++;
-      if (clientInfo.messageCount >= this.RATE_LIMIT_MAX_MESSAGES && now < clientInfo.rateLimitReset) {
+      if (
+        clientInfo.messageCount >= this.RATE_LIMIT_MAX_MESSAGES &&
+        now < clientInfo.rateLimitReset
+      ) {
         rateLimitedClients++;
       }
     }
@@ -781,7 +850,10 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
   /**
    * Fuerza la desconexión de un cliente (para administración)
    */
-  async forceDisconnectClient(socketId: string, reason = 'Administrative action'): Promise<boolean> {
+  async forceDisconnectClient(
+    socketId: string,
+    reason = 'Administrative action',
+  ): Promise<boolean> {
     const socket = this.server.sockets.sockets.get(socketId);
     if (!socket) {
       return false;
@@ -793,7 +865,9 @@ export class WebsocketClientService implements OnModuleDestroy, OnGatewayConnect
     });
 
     socket.disconnect(true);
-    this.logger.log(`🔨 Cliente ${socketId} desconectado forzosamente: ${reason}`);
+    this.logger.log(
+      `🔨 Cliente ${socketId} desconectado forzosamente: ${reason}`,
+    );
 
     return true;
   }

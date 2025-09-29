@@ -16,10 +16,13 @@ export class AppService {
     const uptime = Date.now() - this.startTime;
     const loadedModules = this.moduleLoaderService.getAllLoadedModules();
 
-    const modulesStatus = loadedModules.reduce((acc, moduleInfo) => {
-      acc[moduleInfo.name] = moduleInfo.loaded ? 'loaded' : 'error';
-      return acc;
-    }, {} as Record<string, string>);
+    const modulesStatus = loadedModules.reduce(
+      (acc, moduleInfo) => {
+        acc[moduleInfo.name] = moduleInfo.loaded ? 'loaded' : 'error';
+        return acc;
+      },
+      {} as Record<string, string>,
+    );
 
     return {
       status: 'ok',
@@ -28,7 +31,7 @@ export class AppService {
       version: '1.0.0',
       modules: modulesStatus,
       totalModules: loadedModules.length,
-      loadedModules: loadedModules.filter(m => m.loaded).length,
+      loadedModules: loadedModules.filter((m) => m.loaded).length,
     };
   }
 }

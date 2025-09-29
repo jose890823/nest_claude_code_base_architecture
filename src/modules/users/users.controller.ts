@@ -25,7 +25,10 @@ import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 import { FindAllUsersDto } from './dto/find-all-users.dto';
 import { User } from './entities/user.entity';
-import { StandardResponseDto, ErrorResponseDto } from '../../common/dto/standard-response.dto';
+import {
+  StandardResponseDto,
+  ErrorResponseDto,
+} from '../../common/dto/standard-response.dto';
 
 @Controller('users')
 @ApiTags('Users')
@@ -36,7 +39,8 @@ export class UsersController {
   @HttpCode(HttpStatus.CREATED)
   @ApiOperation({
     summary: 'Crear nuevo usuario',
-    description: 'Crea un nuevo usuario en el sistema con los datos proporcionados. El email debe ser único.',
+    description:
+      'Crea un nuevo usuario en el sistema con los datos proporcionados. El email debe ser único.',
   })
   @ApiResponse({
     status: 201,
@@ -75,12 +79,29 @@ export class UsersController {
   @Get()
   @ApiOperation({
     summary: 'Obtener todos los usuarios',
-    description: 'Obtiene una lista paginada de usuarios con filtros opcionales de búsqueda y rol.',
+    description:
+      'Obtiene una lista paginada de usuarios con filtros opcionales de búsqueda y rol.',
   })
-  @ApiQuery({ name: 'search', required: false, description: 'Buscar por nombre (búsqueda parcial)' })
-  @ApiQuery({ name: 'role', required: false, description: 'Filtrar por rol específico' })
-  @ApiQuery({ name: 'page', required: false, description: 'Número de página (por defecto: 1)' })
-  @ApiQuery({ name: 'limit', required: false, description: 'Elementos por página (por defecto: 10, máximo: 100)' })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    description: 'Buscar por nombre (búsqueda parcial)',
+  })
+  @ApiQuery({
+    name: 'role',
+    required: false,
+    description: 'Filtrar por rol específico',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    description: 'Número de página (por defecto: 1)',
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Elementos por página (por defecto: 10, máximo: 100)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Lista de usuarios obtenida exitosamente',
@@ -118,14 +139,15 @@ export class UsersController {
     const result = await this.usersService.findAll(query);
     return {
       data: result,
-      message: `Se encontraron ${result.total} usuario(s)`
+      message: `Se encontraron ${result.total} usuario(s)`,
     };
   }
 
   @Get(':id')
   @ApiOperation({
     summary: 'Obtener usuario por ID',
-    description: 'Obtiene los detalles de un usuario específico mediante su identificador único.',
+    description:
+      'Obtiene los detalles de un usuario específico mediante su identificador único.',
   })
   @ApiParam({
     name: 'id',
@@ -165,7 +187,8 @@ export class UsersController {
   @Patch(':id')
   @ApiOperation({
     summary: 'Actualizar usuario',
-    description: 'Actualiza parcialmente los datos de un usuario existente. Solo se actualizarán los campos proporcionados.',
+    description:
+      'Actualiza parcialmente los datos de un usuario existente. Solo se actualizarán los campos proporcionados.',
   })
   @ApiParam({
     name: 'id',
@@ -214,7 +237,8 @@ export class UsersController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Eliminar usuario',
-    description: 'Elimina permanentemente un usuario del sistema. Esta acción no puede deshacerse.',
+    description:
+      'Elimina permanentemente un usuario del sistema. Esta acción no puede deshacerse.',
   })
   @ApiParam({
     name: 'id',
@@ -237,7 +261,8 @@ export class UsersController {
   @Get('search/by-email/:email')
   @ApiOperation({
     summary: 'Buscar usuario por email',
-    description: 'Busca un usuario específico mediante su dirección de correo electrónico.',
+    description:
+      'Busca un usuario específico mediante su dirección de correo electrónico.',
   })
   @ApiParam({
     name: 'email',
@@ -269,7 +294,9 @@ export class UsersController {
     const user = await this.usersService.findByEmail(email);
     return {
       data: user,
-      message: user ? 'Usuario encontrado por email' : 'No se encontró usuario con este email'
+      message: user
+        ? 'Usuario encontrado por email'
+        : 'No se encontró usuario con este email',
     };
   }
 
@@ -310,7 +337,7 @@ export class UsersController {
     const users = await this.usersService.findByRole(role);
     return {
       data: users,
-      message: `Se encontraron ${users.length} usuario(s) con el rol ${role}`
+      message: `Se encontraron ${users.length} usuario(s) con el rol ${role}`,
     };
   }
 }

@@ -20,8 +20,17 @@ import {
 } from '@nestjs/swagger';
 import { MarketDataService } from '../services/market-data.service';
 import { PriceDataDto } from '../dto/price-data.dto';
-import { HistoricalDataQueryDto, HistoricalDataQueryParamsDto, HistoricalDataResponseDto, MarketSymbolDto } from '../dto/historical-data.dto';
-import { MarketSubscriptionDto, UnsubscribeDto, SubscriptionStatusDto } from '../dto/market-subscription.dto';
+import {
+  HistoricalDataQueryDto,
+  HistoricalDataQueryParamsDto,
+  HistoricalDataResponseDto,
+  MarketSymbolDto,
+} from '../dto/historical-data.dto';
+import {
+  MarketSubscriptionDto,
+  UnsubscribeDto,
+  SubscriptionStatusDto,
+} from '../dto/market-subscription.dto';
 import { StandardResponseDto } from '../../../common/dto/standard-response.dto';
 
 @Controller('market-data')
@@ -33,7 +42,8 @@ export class MarketDataController {
   @Get('health')
   @ApiOperation({
     summary: 'Estado de salud del servicio de datos de mercado',
-    description: 'Verificar el estado del servicio, proveedores conectados y estadísticas generales.',
+    description:
+      'Verificar el estado del servicio, proveedores conectados y estadísticas generales.',
   })
   @ApiResponse({
     status: 200,
@@ -69,14 +79,17 @@ export class MarketDataController {
         timestamp: new Date(),
       };
     } catch (error) {
-      throw new InternalServerErrorException('Error obteniendo estado del servicio');
+      throw new InternalServerErrorException(
+        'Error obteniendo estado del servicio',
+      );
     }
   }
 
   @Get('symbols')
   @ApiOperation({
     summary: 'Obtener símbolos disponibles',
-    description: 'Lista todos los pares de divisas disponibles para trading y sus características.',
+    description:
+      'Lista todos los pares de divisas disponibles para trading y sus características.',
   })
   @ApiQuery({
     name: 'provider',
@@ -96,7 +109,7 @@ export class MarketDataController {
             symbol: 'EURUSD',
             description: 'Euro vs US Dollar',
             digits: 5,
-            pipSize: 0.00010,
+            pipSize: 0.0001,
             typicalSpread: 1.5,
             tradingEnabled: true,
           },
@@ -108,18 +121,23 @@ export class MarketDataController {
     },
   })
   @ApiResponse({ status: 500, description: 'Error obteniendo símbolos' })
-  async getSymbols(@Query('provider') provider?: string): Promise<MarketSymbolDto[]> {
+  async getSymbols(
+    @Query('provider') provider?: string,
+  ): Promise<MarketSymbolDto[]> {
     try {
       return await this.marketDataService.getAvailableSymbols(provider);
     } catch (error) {
-      throw new InternalServerErrorException(`Error obteniendo símbolos: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error obteniendo símbolos: ${error.message}`,
+      );
     }
   }
 
   @Get('price/:symbol')
   @ApiOperation({
     summary: 'Obtener precio actual de un símbolo',
-    description: 'Obtiene el precio actual (bid/ask) de un par de divisas específico.',
+    description:
+      'Obtiene el precio actual (bid/ask) de un par de divisas específico.',
   })
   @ApiParam({
     name: 'symbol',
@@ -141,9 +159,9 @@ export class MarketDataController {
         success: true,
         data: {
           symbol: 'EURUSD',
-          bid: 1.08450,
-          ask: 1.08470,
-          spread: 0.00020,
+          bid: 1.0845,
+          ask: 1.0847,
+          spread: 0.0002,
           volume: 1250000,
           timestamp: '2024-01-15T14:30:00.000Z',
           marketStatus: 'open',
@@ -166,7 +184,10 @@ export class MarketDataController {
         throw new BadRequestException('Símbolo inválido');
       }
 
-      const price = await this.marketDataService.getCurrentPrice(symbol.toUpperCase(), provider);
+      const price = await this.marketDataService.getCurrentPrice(
+        symbol.toUpperCase(),
+        provider,
+      );
 
       if (!price) {
         throw new NotFoundException(`Precio no disponible para ${symbol}`);
@@ -174,17 +195,23 @@ export class MarketDataController {
 
       return price;
     } catch (error) {
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException(`Error obteniendo precio: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error obteniendo precio: ${error.message}`,
+      );
     }
   }
 
   @Get('history/:symbol')
   @ApiOperation({
     summary: 'Obtener datos históricos',
-    description: 'Obtiene datos históricos OHLCV de un símbolo en un rango de fechas específico.',
+    description:
+      'Obtiene datos históricos OHLCV de un símbolo en un rango de fechas específico.',
   })
   @ApiParam({
     name: 'symbol',
@@ -207,10 +234,10 @@ export class MarketDataController {
           data: [
             {
               timestamp: '2024-01-15T14:00:00.000Z',
-              open: 1.08450,
-              high: 1.08520,
-              low: 1.08420,
-              close: 1.08480,
+              open: 1.0845,
+              high: 1.0852,
+              low: 1.0842,
+              close: 1.0848,
               volume: 2500000,
               tickCount: 156,
             },
@@ -226,7 +253,10 @@ export class MarketDataController {
   })
   @ApiResponse({ status: 400, description: 'Parámetros inválidos' })
   @ApiResponse({ status: 404, description: 'Símbolo no encontrado' })
-  @ApiResponse({ status: 500, description: 'Error obteniendo datos históricos' })
+  @ApiResponse({
+    status: 500,
+    description: 'Error obteniendo datos históricos',
+  })
   async getHistoricalData(
     @Param('symbol') symbol: string,
     @Query() query: HistoricalDataQueryParamsDto,
@@ -237,8 +267,14 @@ export class MarketDataController {
       }
 
       // Validar fechas si se proporcionan
-      if (query.startDate && query.endDate && query.startDate >= query.endDate) {
-        throw new BadRequestException('Fecha de inicio debe ser anterior a fecha de fin');
+      if (
+        query.startDate &&
+        query.endDate &&
+        query.startDate >= query.endDate
+      ) {
+        throw new BadRequestException(
+          'Fecha de inicio debe ser anterior a fecha de fin',
+        );
       }
 
       // Preparar query con símbolo
@@ -247,25 +283,34 @@ export class MarketDataController {
         symbol: symbol.toUpperCase(),
       };
 
-      const historicalData = await this.marketDataService.getHistoricalData(historicalQuery);
+      const historicalData =
+        await this.marketDataService.getHistoricalData(historicalQuery);
 
       if (!historicalData || historicalData.count === 0) {
-        throw new NotFoundException(`Datos históricos no disponibles para ${symbol}`);
+        throw new NotFoundException(
+          `Datos históricos no disponibles para ${symbol}`,
+        );
       }
 
       return historicalData;
     } catch (error) {
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException(`Error obteniendo datos históricos: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error obteniendo datos históricos: ${error.message}`,
+      );
     }
   }
 
   @Post('subscribe')
   @ApiOperation({
     summary: 'Suscribirse a actualizaciones en tiempo real',
-    description: 'Crear una suscripción para recibir actualizaciones de precios en tiempo real via WebSocket.',
+    description:
+      'Crear una suscripción para recibir actualizaciones de precios en tiempo real via WebSocket.',
   })
   @ApiResponse({
     status: 201,
@@ -289,7 +334,9 @@ export class MarketDataController {
   })
   @ApiResponse({ status: 400, description: 'Datos de suscripción inválidos' })
   @ApiResponse({ status: 500, description: 'Error creando suscripción' })
-  async subscribe(@Body() subscriptionDto: MarketSubscriptionDto): Promise<SubscriptionStatusDto> {
+  async subscribe(
+    @Body() subscriptionDto: MarketSubscriptionDto,
+  ): Promise<SubscriptionStatusDto> {
     try {
       if (!subscriptionDto.symbols || subscriptionDto.symbols.length === 0) {
         throw new BadRequestException('Debe especificar al menos un símbolo');
@@ -303,21 +350,26 @@ export class MarketDataController {
       }
 
       // Normalizar símbolos a mayúsculas
-      subscriptionDto.symbols = subscriptionDto.symbols.map(s => s.toUpperCase());
+      subscriptionDto.symbols = subscriptionDto.symbols.map((s) =>
+        s.toUpperCase(),
+      );
 
       return await this.marketDataService.subscribe(subscriptionDto);
     } catch (error) {
       if (error instanceof BadRequestException) {
         throw error;
       }
-      throw new InternalServerErrorException(`Error creando suscripción: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error creando suscripción: ${error.message}`,
+      );
     }
   }
 
   @Delete('subscribe/:subscriptionId')
   @ApiOperation({
     summary: 'Cancelar suscripción',
-    description: 'Cancela una suscripción activa y deja de enviar actualizaciones.',
+    description:
+      'Cancela una suscripción activa y deja de enviar actualizaciones.',
   })
   @ApiParam({
     name: 'subscriptionId',
@@ -350,9 +402,12 @@ export class MarketDataController {
       }
 
       // Verificar que la suscripción existe
-      const subscription = this.marketDataService.getSubscriptionStatus(subscriptionId);
+      const subscription =
+        this.marketDataService.getSubscriptionStatus(subscriptionId);
       if (!subscription) {
-        throw new NotFoundException(`Suscripción ${subscriptionId} no encontrada`);
+        throw new NotFoundException(
+          `Suscripción ${subscriptionId} no encontrada`,
+        );
       }
 
       await this.marketDataService.unsubscribe(subscriptionId);
@@ -363,17 +418,23 @@ export class MarketDataController {
         timestamp: new Date(),
       };
     } catch (error) {
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException(`Error cancelando suscripción: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error cancelando suscripción: ${error.message}`,
+      );
     }
   }
 
   @Get('subscriptions')
   @ApiOperation({
     summary: 'Listar suscripciones activas',
-    description: 'Obtiene una lista de todas las suscripciones activas y su estado.',
+    description:
+      'Obtiene una lista de todas las suscripciones activas y su estado.',
   })
   @ApiResponse({
     status: 200,
@@ -402,7 +463,9 @@ export class MarketDataController {
     try {
       return this.marketDataService.getAllSubscriptions();
     } catch (error) {
-      throw new InternalServerErrorException(`Error obteniendo suscripciones: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error obteniendo suscripciones: ${error.message}`,
+      );
     }
   }
 
@@ -422,25 +485,38 @@ export class MarketDataController {
     type: StandardResponseDto,
   })
   @ApiResponse({ status: 404, description: 'Suscripción no encontrada' })
-  @ApiResponse({ status: 500, description: 'Error obteniendo estado de suscripción' })
-  async getSubscriptionStatus(@Param('subscriptionId') subscriptionId: string): Promise<SubscriptionStatusDto> {
+  @ApiResponse({
+    status: 500,
+    description: 'Error obteniendo estado de suscripción',
+  })
+  async getSubscriptionStatus(
+    @Param('subscriptionId') subscriptionId: string,
+  ): Promise<SubscriptionStatusDto> {
     try {
       if (!subscriptionId) {
         throw new BadRequestException('ID de suscripción requerido');
       }
 
-      const subscription = this.marketDataService.getSubscriptionStatus(subscriptionId);
+      const subscription =
+        this.marketDataService.getSubscriptionStatus(subscriptionId);
 
       if (!subscription) {
-        throw new NotFoundException(`Suscripción ${subscriptionId} no encontrada`);
+        throw new NotFoundException(
+          `Suscripción ${subscriptionId} no encontrada`,
+        );
       }
 
       return subscription;
     } catch (error) {
-      if (error instanceof BadRequestException || error instanceof NotFoundException) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException
+      ) {
         throw error;
       }
-      throw new InternalServerErrorException(`Error obteniendo estado de suscripción: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error obteniendo estado de suscripción: ${error.message}`,
+      );
     }
   }
 
@@ -488,7 +564,9 @@ export class MarketDataController {
     try {
       return this.marketDataService.getServiceStats();
     } catch (error) {
-      throw new InternalServerErrorException(`Error obteniendo estadísticas: ${error.message}`);
+      throw new InternalServerErrorException(
+        `Error obteniendo estadísticas: ${error.message}`,
+      );
     }
   }
 }

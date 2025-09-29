@@ -11,7 +11,8 @@ export class AppController {
   @Get()
   @ApiOperation({
     summary: 'Endpoint de bienvenida',
-    description: 'Endpoint básico que muestra un mensaje de bienvenida y el estado de la aplicación.',
+    description:
+      'Endpoint básico que muestra un mensaje de bienvenida y el estado de la aplicación.',
   })
   @ApiResponse({
     status: 200,
@@ -34,7 +35,8 @@ export class AppController {
   @Get('health')
   @ApiOperation({
     summary: 'Verificación de salud',
-    description: 'Endpoint para verificar el estado de salud de la aplicación y sus módulos.',
+    description:
+      'Endpoint para verificar el estado de salud de la aplicación y sus módulos.',
   })
   @ApiResponse({
     status: 200,
@@ -48,8 +50,8 @@ export class AppController {
           timestamp: '2024-01-01T00:00:00.000Z',
           uptime: 3600,
           modules: {
-            users: 'loaded'
-          }
+            users: 'loaded',
+          },
         },
         message: 'Aplicación saludable',
         timestamp: '2024-01-01T00:00:00.000Z',

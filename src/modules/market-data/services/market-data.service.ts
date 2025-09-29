@@ -1,11 +1,28 @@
-import { Injectable, Logger, Inject, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  Inject,
+  OnModuleInit,
+  OnModuleDestroy,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { PriceTickEntity } from '../entities/price-tick.entity';
 import { MarketSessionEntity } from '../entities/market-session.entity';
-import { PriceDataDto, PriceTickDto, MarketStatus } from '../dto/price-data.dto';
-import { HistoricalDataQueryDto, HistoricalDataResponseDto, MarketSymbolDto } from '../dto/historical-data.dto';
-import { MarketSubscriptionDto, SubscriptionStatusDto } from '../dto/market-subscription.dto';
+import {
+  PriceDataDto,
+  PriceTickDto,
+  MarketStatus,
+} from '../dto/price-data.dto';
+import {
+  HistoricalDataQueryDto,
+  HistoricalDataResponseDto,
+  MarketSymbolDto,
+} from '../dto/historical-data.dto';
+import {
+  MarketSubscriptionDto,
+  SubscriptionStatusDto,
+} from '../dto/market-subscription.dto';
 import { DataCacheService } from './data-cache.service';
 import { WebsocketClientService } from './websocket-client.service';
 
@@ -17,7 +34,9 @@ export interface IMarketDataProvider {
   subscribeToSymbol(symbol: string): Promise<void>;
   unsubscribeFromSymbol(symbol: string): Promise<void>;
   getCurrentPrice(symbol: string): Promise<PriceDataDto | null>;
-  getHistoricalData(query: HistoricalDataQueryDto): Promise<HistoricalDataResponseDto>;
+  getHistoricalData(
+    query: HistoricalDataQueryDto,
+  ): Promise<HistoricalDataResponseDto>;
   getAvailableSymbols(): Promise<MarketSymbolDto[]>;
 }
 
@@ -59,7 +78,9 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
 
       this.isInitialized = true;
       this.logger.log('✅ MarketDataService inicializado correctamente');
-      this.logger.log(`📡 Proveedores registrados: ${Array.from(this.providers.keys()).join(', ')}`);
+      this.logger.log(
+        `📡 Proveedores registrados: ${Array.from(this.providers.keys()).join(', ')}`,
+      );
     } catch (error) {
       this.logger.error('❌ Error inicializando MarketDataService:', error);
       throw error;
@@ -90,7 +111,9 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
    */
   registerProvider(provider: IMarketDataProvider): void {
     if (this.providers.has(provider.name)) {
-      this.logger.warn(`⚠️ Proveedor ${provider.name} ya está registrado, sobrescribiendo...`);
+      this.logger.warn(
+        `⚠️ Proveedor ${provider.name} ya está registrado, sobrescribiendo...`,
+      );
     }
 
     this.providers.set(provider.name, provider);
@@ -100,7 +123,10 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
   /**
    * Obtiene el precio actual de un símbolo
    */
-  async getCurrentPrice(symbol: string, providerName?: string): Promise<PriceDataDto | null> {
+  async getCurrentPrice(
+    symbol: string,
+    providerName?: string,
+  ): Promise<PriceDataDto | null> {
     try {
       // Intentar obtener desde cache primero
       const cachedPrice = await this.cacheService.getPrice(symbol);
@@ -135,11 +161,16 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
   /**
    * Obtiene datos históricos
    */
-  async getHistoricalData(query: HistoricalDataQueryDto, providerName?: string): Promise<HistoricalDataResponseDto> {
+  async getHistoricalData(
+    query: HistoricalDataQueryDto,
+    providerName?: string,
+  ): Promise<HistoricalDataResponseDto> {
     try {
       const provider = this.getProvider(providerName);
       if (!provider) {
-        throw new Error(`No hay proveedores disponibles para obtener datos históricos`);
+        throw new Error(
+          `No hay proveedores disponibles para obtener datos históricos`,
+        );
       }
 
       return await provider.getHistoricalData(query);
@@ -169,7 +200,9 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
   /**
    * Suscribirse a actualizaciones en tiempo real
    */
-  async subscribe(subscription: MarketSubscriptionDto): Promise<SubscriptionStatusDto> {
+  async subscribe(
+    subscription: MarketSubscriptionDto,
+  ): Promise<SubscriptionStatusDto> {
     try {
       const subscriptionId = this.generateSubscriptionId();
 
@@ -190,7 +223,10 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
               await provider.subscribeToSymbol(symbol);
               this.logger.log(`✅ Suscrito a ${symbol} en ${providerName}`);
             } catch (error) {
-              this.logger.error(`❌ Error suscribiendo a ${symbol} en ${providerName}:`, error);
+              this.logger.error(
+                `❌ Error suscribiendo a ${symbol} en ${providerName}:`,
+                error,
+              );
             }
           }
         }
@@ -201,12 +237,14 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
         await this.websocketService.registerSubscription(
           subscription.sessionId,
           subscription.symbols,
-          subscriptionId
+          subscriptionId,
         );
       }
 
       this.activeSubscriptions.set(subscriptionId, status);
-      this.logger.log(`✅ Suscripción ${subscriptionId} creada para: ${subscription.symbols.join(', ')}`);
+      this.logger.log(
+        `✅ Suscripción ${subscriptionId} creada para: ${subscription.symbols.join(', ')}`,
+      );
 
       return status;
     } catch (error) {
@@ -233,7 +271,10 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
               await provider.unsubscribeFromSymbol(symbol);
               this.logger.log(`✅ Desuscrito de ${symbol} en ${providerName}`);
             } catch (error) {
-              this.logger.error(`❌ Error desuscribiendo de ${symbol} en ${providerName}:`, error);
+              this.logger.error(
+                `❌ Error desuscribiendo de ${symbol} en ${providerName}:`,
+                error,
+              );
             }
           }
         }
@@ -245,7 +286,10 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
       this.activeSubscriptions.delete(subscriptionId);
       this.logger.log(`✅ Suscripción ${subscriptionId} eliminada`);
     } catch (error) {
-      this.logger.error(`Error eliminando suscripción ${subscriptionId}:`, error);
+      this.logger.error(
+        `Error eliminando suscripción ${subscriptionId}:`,
+        error,
+      );
       throw error;
     }
   }
@@ -292,7 +336,6 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
 
       // Actualizar contador de mensajes en suscripciones
       this.updateSubscriptionCounters(tick.symbol);
-
     } catch (error) {
       this.logger.error(`Error procesando tick para ${tick.symbol}:`, error);
     }
@@ -319,25 +362,30 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
   private async connectProviders(): Promise<void> {
     this.logger.log('🔌 Conectando proveedores automáticamente...');
 
-    const connectionPromises = Array.from(this.providers.entries()).map(async ([name, provider]) => {
-      try {
-        if (!provider.isConnected()) {
-          await provider.connect();
-          this.logger.log(`✅ Proveedor ${name} conectado exitosamente`);
-        } else {
-          this.logger.log(`ℹ️ Proveedor ${name} ya estaba conectado`);
+    const connectionPromises = Array.from(this.providers.entries()).map(
+      async ([name, provider]) => {
+        try {
+          if (!provider.isConnected()) {
+            await provider.connect();
+            this.logger.log(`✅ Proveedor ${name} conectado exitosamente`);
+          } else {
+            this.logger.log(`ℹ️ Proveedor ${name} ya estaba conectado`);
+          }
+        } catch (error) {
+          this.logger.error(`❌ Error conectando proveedor ${name}:`, error);
         }
-      } catch (error) {
-        this.logger.error(`❌ Error conectando proveedor ${name}:`, error);
-      }
-    });
+      },
+    );
 
     await Promise.allSettled(connectionPromises);
 
-    const connectedCount = Array.from(this.providers.values())
-      .filter(provider => provider.isConnected()).length;
+    const connectedCount = Array.from(this.providers.values()).filter(
+      (provider) => provider.isConnected(),
+    ).length;
 
-    this.logger.log(`📡 ${connectedCount}/${this.providers.size} proveedores conectados`);
+    this.logger.log(
+      `📡 ${connectedCount}/${this.providers.size} proveedores conectados`,
+    );
   }
 
   private getProvider(providerName?: string): IMarketDataProvider | null {
@@ -363,10 +411,11 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
   private async getProviderWithFallback<T>(
     operation: (provider: IMarketDataProvider) => Promise<T>,
     operationName: string,
-    maxRetries = 3
+    maxRetries = 3,
   ): Promise<T> {
-    const connectedProviders = Array.from(this.providers.values())
-      .filter(provider => provider.isConnected());
+    const connectedProviders = Array.from(this.providers.values()).filter(
+      (provider) => provider.isConnected(),
+    );
 
     if (connectedProviders.length === 0) {
       throw new Error('No hay proveedores conectados disponibles');
@@ -377,28 +426,39 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
     for (const provider of connectedProviders) {
       for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
-          this.logger.debug(`🔄 ${operationName} con ${provider.name} (intento ${attempt}/${maxRetries})`);
+          this.logger.debug(
+            `🔄 ${operationName} con ${provider.name} (intento ${attempt}/${maxRetries})`,
+          );
 
           const result = await operation(provider);
 
           if (provider.name !== connectedProviders[0].name) {
-            this.logger.warn(`⚠️ ${operationName} exitoso con fallback: ${provider.name}`);
+            this.logger.warn(
+              `⚠️ ${operationName} exitoso con fallback: ${provider.name}`,
+            );
           }
 
           return result;
         } catch (error) {
           lastError = error;
-          this.logger.warn(`❌ ${operationName} falló con ${provider.name} (intento ${attempt}/${maxRetries}):`, error.message);
+          this.logger.warn(
+            `❌ ${operationName} falló con ${provider.name} (intento ${attempt}/${maxRetries}):`,
+            error.message,
+          );
 
           if (attempt < maxRetries) {
             // Exponential backoff
-            await new Promise(resolve => setTimeout(resolve, Math.pow(2, attempt) * 1000));
+            await new Promise((resolve) =>
+              setTimeout(resolve, Math.pow(2, attempt) * 1000),
+            );
           }
         }
       }
     }
 
-    throw new Error(`${operationName} falló con todos los proveedores. Último error: ${lastError.message}`);
+    throw new Error(
+      `${operationName} falló con todos los proveedores. Último error: ${lastError.message}`,
+    );
   }
 
   private isFreshPrice(price: PriceDataDto, maxAgeMs = 5000): boolean {
@@ -407,7 +467,10 @@ export class MarketDataService implements OnModuleInit, OnModuleDestroy {
     return priceAge <= maxAgeMs;
   }
 
-  private async savePriceTick(symbol: string, priceData: PriceDataDto): Promise<void> {
+  private async savePriceTick(
+    symbol: string,
+    priceData: PriceDataDto,
+  ): Promise<void> {
     try {
       // Guardar tick de bid
       if (priceData.bid > 0) {

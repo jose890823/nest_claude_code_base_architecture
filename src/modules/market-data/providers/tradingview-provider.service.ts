@@ -1,7 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { IMarketDataProvider } from '../services/market-data.service';
 import { PriceDataDto, MarketStatus } from '../dto/price-data.dto';
-import { HistoricalDataQueryDto, HistoricalDataResponseDto, MarketSymbolDto } from '../dto/historical-data.dto';
+import {
+  HistoricalDataQueryDto,
+  HistoricalDataResponseDto,
+  MarketSymbolDto,
+} from '../dto/historical-data.dto';
 
 /**
  * Proveedor de datos para TradingView
@@ -60,14 +64,13 @@ export class TradingViewProviderService implements IMarketDataProvider {
       // });
 
       // Simular validación de API
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      await new Promise((resolve) => setTimeout(resolve, 1500));
 
       // TODO: Establecer conexión WebSocket
       // await this.connectWebSocket();
 
       this.connected = true;
       this.logger.log('✅ Conectado a TradingView exitosamente');
-
     } catch (error) {
       this.logger.error('❌ Error conectando a TradingView:', error);
       throw new Error(`Fallo en conexión TradingView: ${error.message}`);
@@ -91,7 +94,6 @@ export class TradingViewProviderService implements IMarketDataProvider {
 
       this.connected = false;
       this.logger.log('✅ Desconectado de TradingView');
-
     } catch (error) {
       this.logger.error('❌ Error desconectando de TradingView:', error);
       throw error;
@@ -113,9 +115,11 @@ export class TradingViewProviderService implements IMarketDataProvider {
       // this.wsConnection?.send(JSON.stringify(message));
 
       this.logger.log(`✅ Suscrito a ${symbol} en TradingView`);
-
     } catch (error) {
-      this.logger.error(`❌ Error suscribiendo a ${symbol} en TradingView:`, error);
+      this.logger.error(
+        `❌ Error suscribiendo a ${symbol} en TradingView:`,
+        error,
+      );
       throw error;
     }
   }
@@ -134,9 +138,11 @@ export class TradingViewProviderService implements IMarketDataProvider {
       // this.wsConnection?.send(JSON.stringify(message));
 
       this.logger.log(`✅ Desuscrito de ${symbol} en TradingView`);
-
     } catch (error) {
-      this.logger.error(`❌ Error desuscribiendo de ${symbol} en TradingView:`, error);
+      this.logger.error(
+        `❌ Error desuscribiendo de ${symbol} en TradingView:`,
+        error,
+      );
       throw error;
     }
   }
@@ -162,7 +168,9 @@ export class TradingViewProviderService implements IMarketDataProvider {
       // );
       // const data = await response.json();
 
-      this.logger.warn(`⚠️ getCurrentPrice para ${symbol} no implementado - requiere API key TradingView`);
+      this.logger.warn(
+        `⚠️ getCurrentPrice para ${symbol} no implementado - requiere API key TradingView`,
+      );
       return null;
 
       // En una implementación real, esto retornaría:
@@ -178,14 +186,18 @@ export class TradingViewProviderService implements IMarketDataProvider {
         provider: this.name,
       };
       */
-
     } catch (error) {
-      this.logger.error(`❌ Error obteniendo precio de ${symbol} desde TradingView:`, error);
+      this.logger.error(
+        `❌ Error obteniendo precio de ${symbol} desde TradingView:`,
+        error,
+      );
       throw error;
     }
   }
 
-  async getHistoricalData(query: HistoricalDataQueryDto): Promise<HistoricalDataResponseDto> {
+  async getHistoricalData(
+    query: HistoricalDataQueryDto,
+  ): Promise<HistoricalDataResponseDto> {
     if (!this.connected) {
       throw new Error('TradingViewProvider no está conectado');
     }
@@ -209,7 +221,9 @@ export class TradingViewProviderService implements IMarketDataProvider {
       // );
       // const data = await response.json();
 
-      throw new Error('Obtención de datos históricos de TradingView no implementada - requiere API key');
+      throw new Error(
+        'Obtención de datos históricos de TradingView no implementada - requiere API key',
+      );
 
       // En una implementación real, esto retornaría:
       /*
@@ -232,9 +246,11 @@ export class TradingViewProviderService implements IMarketDataProvider {
         retrievedAt: new Date(),
       };
       */
-
     } catch (error) {
-      this.logger.error(`❌ Error obteniendo datos históricos de TradingView:`, error);
+      this.logger.error(
+        `❌ Error obteniendo datos históricos de TradingView:`,
+        error,
+      );
       throw error;
     }
   }
@@ -258,7 +274,9 @@ export class TradingViewProviderService implements IMarketDataProvider {
       // );
       // const symbols = await response.json();
 
-      this.logger.warn('⚠️ getAvailableSymbols no implementado - requiere API key TradingView');
+      this.logger.warn(
+        '⚠️ getAvailableSymbols no implementado - requiere API key TradingView',
+      );
       return [];
 
       // En una implementación real, esto retornaría:
@@ -272,9 +290,11 @@ export class TradingViewProviderService implements IMarketDataProvider {
         tradingEnabled: symbol.listed,
       }));
       */
-
     } catch (error) {
-      this.logger.error('❌ Error obteniendo símbolos disponibles de TradingView:', error);
+      this.logger.error(
+        '❌ Error obteniendo símbolos disponibles de TradingView:',
+        error,
+      );
       throw error;
     }
   }
@@ -292,7 +312,9 @@ export class TradingViewProviderService implements IMarketDataProvider {
     }
 
     if (this.requestCount >= this.TV_CONFIG.rateLimit) {
-      throw new Error('Rate limit excedido. Espere antes de hacer más requests.');
+      throw new Error(
+        'Rate limit excedido. Espere antes de hacer más requests.',
+      );
     }
 
     this.requestCount++;
@@ -301,7 +323,15 @@ export class TradingViewProviderService implements IMarketDataProvider {
   private formatSymbolForTradingView(symbol: string): string {
     // TODO: Convertir formato forex a formato TradingView
     // Ejemplo: EURUSD -> FX:EURUSD
-    const forexSymbols = ['EURUSD', 'GBPUSD', 'USDJPY', 'USDCHF', 'AUDUSD', 'USDCAD', 'NZDUSD'];
+    const forexSymbols = [
+      'EURUSD',
+      'GBPUSD',
+      'USDJPY',
+      'USDCHF',
+      'AUDUSD',
+      'USDCAD',
+      'NZDUSD',
+    ];
 
     if (forexSymbols.includes(symbol)) {
       return `FX:${symbol}`;
@@ -422,7 +452,10 @@ export class TradingViewProviderService implements IMarketDataProvider {
       hasApiKey: !!this.TV_CONFIG.apiKey,
       rateLimit: this.TV_CONFIG.rateLimit,
       requestCount: this.requestCount,
-      rateLimitResetIn: Math.max(0, 60000 - (Date.now() - this.lastRequestReset)),
+      rateLimitResetIn: Math.max(
+        0,
+        60000 - (Date.now() - this.lastRequestReset),
+      ),
     };
   }
 }

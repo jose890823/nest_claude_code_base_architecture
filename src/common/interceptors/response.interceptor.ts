@@ -18,13 +18,21 @@ export interface Response<T> {
 
 @Injectable()
 export class ResponseInterceptor<T> implements NestInterceptor<T, Response<T>> {
-  intercept(context: ExecutionContext, next: CallHandler): Observable<Response<T>> {
+  intercept(
+    context: ExecutionContext,
+    next: CallHandler,
+  ): Observable<Response<T>> {
     const request = context.switchToHttp().getRequest<Request>();
 
     return next.handle().pipe(
       map((data) => {
         // Si ya viene con formato estándar, no lo modificar
-        if (data && typeof data === 'object' && 'data' in data && 'message' in data) {
+        if (
+          data &&
+          typeof data === 'object' &&
+          'data' in data &&
+          'message' in data
+        ) {
           return {
             success: true,
             ...data,
