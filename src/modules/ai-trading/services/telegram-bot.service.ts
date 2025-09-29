@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 
 export interface TradingSignalMessage {
@@ -15,11 +15,14 @@ export interface TradingSignalMessage {
 }
 
 @Injectable()
-export class TelegramBotService {
+export class TelegramBotService implements OnModuleInit {
   private readonly logger = new Logger(TelegramBotService.name);
   private readonly botToken: string;
   private readonly chatId: string;
   private readonly isEnabled: boolean;
+  private isConnected: boolean = false;
+  private readonly maxRetries: number = 3;
+  private readonly timeout: number = 10000;
 
   constructor(private readonly configService: ConfigService) {
     this.botToken = this.configService.get<string>('TELEGRAM_BOT_TOKEN') || '';
@@ -35,47 +38,48 @@ export class TelegramBotService {
     }
   }
 
+  async onModuleInit() {
+    if (this.isEnabled) {
+      await this.validateConnection();
+    }
+  }
+
   async sendTradingSignal(signal: TradingSignalMessage): Promise<boolean> {
     if (!this.isEnabled) {
       this.logger.warn('📱 Telegram no configurado - señal no enviada');
       return false;
     }
 
-    try {
-      const message = this.formatTradingMessage(signal);
-
-      const url = `https://api.telegram.org/bot${this.botToken}/sendMessage`;
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          chat_id: this.chatId,
-          text: message,
-          parse_mode: 'Markdown',
-        }),
-      });
-
-      if (response.ok) {
-        this.logger.log(
-          `📱✅ Señal enviada a Telegram: ${signal.symbol} ${signal.signal}`,
-        );
-        return true;
-      } else {
-        const error = await response.text();
-        this.logger.error('📱❌ Error enviando mensaje a Telegram:', error);
+    if (!this.isConnected) {
+      this.logger.warn('📱 Bot desconectado - intentando reconectar...');
+      await this.validateConnection();
+      if (!this.isConnected) {
         return false;
       }
-    } catch (error) {
-      this.logger.error('📱❌ Error en Telegram service:', error);
-      return false;
     }
+
+    const message = this.formatTradingMessage(signal);
+    return this.sendMessageWithRetry(message, `Señal: ${signal.symbol} ${signal.signal}`);
   }
 
   private formatTradingMessage(signal: TradingSignalMessage): string {
     const emoji = this.getSignalEmoji(signal.signal);
     const confidenceStars = this.getConfidenceStars(signal.confidence);
+
+    // Escapar texto para evitar errores de parsing Markdown
+    const escapeMarkdown = (text: string): string => {
+      return text.replace(/[_*[\]()~`>#+=|{}.!-]/g, '\\$&');
+    };
+
+    const reasoningText = escapeMarkdown(signal.reasoning || 'Análisis automático IA');
+    const timeText = new Date(signal.timestamp).toLocaleString('es-ES', {
+      timeZone: 'Europe/Madrid',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+    });
 
     return `
 🤖 *SEÑAL DE TRADING IA* ${emoji}
@@ -91,16 +95,9 @@ ${signal.stopLoss ? `🛡️ *Stop Loss:* ${signal.stopLoss}` : ''}
 🧠 *Estrategia:* ${signal.strategy}
 
 📝 *Análisis IA:*
-_${signal.reasoning}_
+${reasoningText}
 
-🕐 *${new Date(signal.timestamp).toLocaleString('es-ES', {
-      timeZone: 'Europe/Madrid',
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    })}_
+🕐 ${escapeMarkdown(timeText)}
 
 ⚠️ *Riesgo bajo tu responsabilidad*
     `.trim();
@@ -190,9 +187,145 @@ _${signal.reasoning}_
   getStatus() {
     return {
       enabled: this.isEnabled,
+      connected: this.isConnected,
       hasToken: !!this.botToken,
       hasChatId: !!this.chatId,
-      status: this.isEnabled ? 'active' : 'not_configured',
+      status: this.isEnabled
+        ? (this.isConnected ? 'connected' : 'disconnected')
+        : 'not_configured',
     };
+  }
+
+  async validateConnection(): Promise<boolean> {
+    if (!this.isEnabled) {
+      this.isConnected = false;
+      return false;
+    }
+
+    try {
+      const url = `https://api.telegram.org/bot${this.botToken}/getMe`;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+
+      const response = await fetch(url, {
+        method: 'GET',
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+
+      if (response.ok) {
+        const data = await response.json();
+        if (data.ok) {
+          this.isConnected = true;
+          this.logger.log(`📱✅ Bot conectado: @${data.result.username}`);
+          return true;
+        }
+      }
+
+      const errorData = await response.json().catch(() => ({ description: 'Unknown error' }));
+      this.logger.error(`📱❌ Error de conexión con Telegram:`, {
+        status: response.status,
+        error: errorData.description
+      });
+
+      this.isConnected = false;
+      return false;
+    } catch (error) {
+      if (error.name === 'AbortError') {
+        this.logger.error('📱❌ Timeout conectando con Telegram');
+      } else {
+        this.logger.error('📱❌ Error validando conexión:', error);
+      }
+      this.isConnected = false;
+      return false;
+    }
+  }
+
+  async sendMessageWithRetry(message: string, description: string = 'Mensaje'): Promise<boolean> {
+    for (let attempt = 1; attempt <= this.maxRetries; attempt++) {
+      try {
+        const success = await this.sendMessage(message);
+        if (success) {
+          this.logger.log(`📱✅ ${description} enviado correctamente`);
+          return true;
+        }
+      } catch (error) {
+        this.logger.warn(`📱⚠️ Intento ${attempt}/${this.maxRetries} falló:`, error.message);
+
+        if (attempt < this.maxRetries) {
+          const delay = Math.pow(2, attempt) * 1000; // Exponential backoff
+          await new Promise(resolve => setTimeout(resolve, delay));
+
+          // Revalidar conexión antes del siguiente intento
+          await this.validateConnection();
+        }
+      }
+    }
+
+    this.logger.error(`📱❌ ${description} falló después de ${this.maxRetries} intentos`);
+    return false;
+  }
+
+  private async sendMessage(message: string): Promise<boolean> {
+    const url = `https://api.telegram.org/bot${this.botToken}/sendMessage`;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), this.timeout);
+
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          chat_id: this.chatId,
+          text: message,
+          parse_mode: 'Markdown',
+        }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+
+      if (response.ok) {
+        this.isConnected = true;
+        return true;
+      }
+
+      // Manejar errores específicos
+      const errorData = await response.json().catch(() => ({ description: 'Unknown error' }));
+
+      if (response.status === 401) {
+        this.logger.error('📱❌ Token de bot inválido');
+        this.isConnected = false;
+      } else if (response.status === 400 && errorData.description?.includes('chat not found')) {
+        this.logger.error('📱❌ Chat ID inválido');
+        this.isConnected = false;
+      } else if (response.status === 429) {
+        this.logger.warn('📱⚠️ Rate limit alcanzado');
+        throw new Error('Rate limit');
+      } else {
+        this.logger.error(`📱❌ Error HTTP ${response.status}:`, errorData.description);
+        throw new Error(`HTTP ${response.status}: ${errorData.description}`);
+      }
+
+      return false;
+    } catch (error) {
+      clearTimeout(timeoutId);
+
+      if (error.name === 'AbortError') {
+        throw new Error('Timeout');
+      }
+      throw error;
+    }
+  }
+
+  getBotToken(): string {
+    return this.botToken;
+  }
+
+  getChatId(): string {
+    return this.chatId;
   }
 }

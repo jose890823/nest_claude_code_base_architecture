@@ -221,13 +221,22 @@ export class ClaudeAIService {
     input: ClaudePromptInput,
   ): TradingSignalFormat {
     try {
-      // Intentar extraer JSON de la respuesta
-      const jsonMatch = response.match(/\{[\s\S]*?\}/);
+      // Intentar extraer JSON de la respuesta con mejor parsing
+      const jsonMatch = response.match(/\{[\s\S]*\}/);
       if (!jsonMatch) {
         throw new Error('No se encontró JSON válido en la respuesta');
       }
 
-      const parsed = JSON.parse(jsonMatch[0]);
+      let jsonStr = jsonMatch[0];
+
+      // Limpiar posibles errores de formato comunes
+      jsonStr = jsonStr
+        .replace(/,(\s*[}\]])/g, '$1')  // Remover comas finales
+        .replace(/([{,]\s*)([a-zA-Z_][a-zA-Z0-9_]*)\s*:/g, '$1"$2":'); // Agregar comillas a keys
+
+      this.logger.debug(`🔍 JSON limpiado: ${jsonStr.substring(0, 200)}...`);
+
+      const parsed = JSON.parse(jsonStr);
 
       // Validar y estructurar la respuesta según el formato esperado
       return {
@@ -260,7 +269,14 @@ export class ClaudeAIService {
       };
     } catch (error) {
       this.logger.error('❌ Error parseando respuesta estructurada:', error);
-      return format; // Retornar formato por defecto
+      this.logger.debug(`🔍 Respuesta original Claude: ${response?.substring(0, 500)}...`);
+
+      // Retornar formato por defecto mejorado
+      return {
+        ...format,
+        reasoning: 'Análisis de respaldo - Error parsing JSON de Claude AI',
+        confidence: 25
+      };
     }
   }
 

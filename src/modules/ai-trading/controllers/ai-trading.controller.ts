@@ -25,6 +25,10 @@ import { TelegramBotService } from '../services/telegram-bot.service';
 import { PromptTemplateService } from '../services/prompt-template.service';
 import { TradingNotificationsService } from '../services/trading-notifications.service';
 import {
+  TradingBotAutoService,
+  BotInterval,
+} from '../services/trading-bot-auto.service';
+import {
   TradingSignalDto,
   CreateSignalDto,
   SignalFilterDto,
@@ -53,6 +57,7 @@ export class AITradingController {
     private readonly telegramBotService: TelegramBotService,
     private readonly promptTemplateService: PromptTemplateService,
     private readonly tradingNotificationsService: TradingNotificationsService,
+    private readonly tradingBotAutoService: TradingBotAutoService,
   ) {}
 
   @Get('health')
@@ -703,6 +708,38 @@ export class AITradingController {
     return this.telegramBotService.getStatus();
   }
 
+  @Get('telegram/validate')
+  @ApiOperation({
+    summary: 'Validar conexión con Telegram',
+    description: 'Verifica si el bot puede conectarse correctamente con la API de Telegram',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Validación de conexión completada',
+    schema: {
+      type: 'object',
+      properties: {
+        connected: { type: 'boolean' },
+        botInfo: { type: 'object' },
+        timestamp: { type: 'string' },
+        message: { type: 'string' },
+      },
+    },
+  })
+  async validateTelegramConnection() {
+    const connected = await this.telegramBotService.validateConnection();
+    const status = this.telegramBotService.getStatus();
+
+    return {
+      connected,
+      botInfo: status,
+      timestamp: new Date().toISOString(),
+      message: connected
+        ? '📱✅ Bot conectado y listo para enviar mensajes'
+        : '📱❌ Error de conexión - verificar token y configuración',
+    };
+  }
+
   @Post('telegram/test')
   @ApiOperation({
     summary: 'Enviar mensaje de prueba a Telegram',
@@ -729,6 +766,56 @@ export class AITradingController {
       message: sent
         ? '📱✅ Mensaje de prueba enviado a Telegram'
         : '📱❌ Error enviando mensaje - verifica configuración',
+    };
+  }
+
+  @Post('telegram/test-reconnect')
+  @ApiOperation({
+    summary: 'Probar reconexión automática de Telegram',
+    description: 'Fuerza una reconexión y verifica que el sistema se recupere automáticamente',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Prueba de reconexión completada',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        reconnected: { type: 'boolean' },
+        attempts: { type: 'number' },
+        finalStatus: { type: 'object' },
+      },
+    },
+  })
+  async testTelegramReconnect() {
+    this.logger.log('🔄 Iniciando prueba de reconexión Telegram...');
+
+    // 1. Verificar estado inicial
+    let initialStatus = this.telegramBotService.getStatus();
+    this.logger.log(`📊 Estado inicial: ${initialStatus.status}`);
+
+    // 2. Forzar revalidación de conexión
+    const reconnected = await this.telegramBotService.validateConnection();
+
+    // 3. Intentar envío de mensaje tras reconexión
+    let testSent = false;
+    if (reconnected) {
+      testSent = await this.telegramBotService.sendTestMessage();
+    }
+
+    // 4. Estado final
+    const finalStatus = this.telegramBotService.getStatus();
+
+    return {
+      success: true,
+      reconnected,
+      testMessageSent: testSent,
+      initialStatus,
+      finalStatus,
+      message: reconnected
+        ? '🔄✅ Reconexión exitosa y mensaje de prueba enviado'
+        : '🔄❌ Error en reconexión - verificar configuración',
+      timestamp: new Date().toISOString(),
     };
   }
 
@@ -1238,10 +1325,28 @@ export class AITradingController {
     this.logger.log(`🚀 Iniciando prueba de flujo completo para ${symbol}`);
 
     try {
+      // Mapear símbolos al formato correcto de TwelveData
+      const symbolMap: Record<string, string> = {
+        'EURUSD': 'EUR/USD',
+        'USDJPY': 'USD/JPY',
+        'GBPUSD': 'GBP/USD',
+        'AUDUSD': 'AUD/USD',
+        'USDCAD': 'USD/CAD',
+        'USDCHF': 'USD/CHF',
+        'NZDUSD': 'NZD/USD',
+        'EURGBP': 'EUR/GBP',
+        'EURJPY': 'EUR/JPY',
+        'XAUUSD': 'XAU/USD',
+        'XAGUSD': 'XAG/USD',
+      };
+
+      const twelveDataSymbol = symbolMap[symbol] || symbol;
+      this.logger.log(`📍 Mapeando símbolo: ${symbol} → ${twelveDataSymbol}`);
+
       // 1. Obtener datos reales de TwelveData
       this.logger.log('📊 Paso 1: Obteniendo datos de TwelveData...');
       const marketDataResponse = await fetch(
-        `https://api.twelvedata.com/price?symbol=${symbol}&apikey=${process.env.TWELVE_DATA_API_KEY}`,
+        `https://api.twelvedata.com/price?symbol=${twelveDataSymbol}&apikey=${process.env.TWELVE_DATA_API_KEY}`,
       );
 
       if (!marketDataResponse.ok) {
@@ -1271,6 +1376,11 @@ export class AITradingController {
           bollingerBands: 'middle',
           volume: 1000000,
           atr: parseFloat(marketData.price) * 0.01,
+        },
+        // Parámetros requeridos por el template en customParameters
+        customParameters: {
+          maxStopLossPips: 30,
+          minRiskReward: 1.5,
         },
       };
 
@@ -1347,5 +1457,196 @@ export class AITradingController {
 
 🤖 Señal generada por IA - Verificar condiciones de mercado antes de ejecutar
     `.trim();
+  }
+
+  // ===== ENDPOINTS DE CONTROL DEL BOT AUTOMÁTICO =====
+
+  @Post('bot/start')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Iniciar bot de trading automático',
+    description:
+      'Inicia el bot para monitorear mercados automáticamente y generar señales',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Bot iniciado correctamente',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        message: { type: 'string' },
+      },
+    },
+  })
+  async startTradingBot() {
+    return await this.tradingBotAutoService.startBot();
+  }
+
+  @Post('bot/stop')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Detener bot de trading automático',
+    description: 'Detiene el bot y finaliza el monitoreo automático',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Bot detenido correctamente',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        message: { type: 'string' },
+      },
+    },
+  })
+  stopTradingBot() {
+    return this.tradingBotAutoService.stopBot();
+  }
+
+  @Get('bot/status')
+  @ApiOperation({
+    summary: 'Obtener estado del bot',
+    description:
+      'Recupera el estado actual del bot incluyendo configuración y estadísticas',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Estado del bot',
+    schema: {
+      type: 'object',
+      properties: {
+        isRunning: { type: 'boolean' },
+        config: {
+          type: 'object',
+          properties: {
+            symbols: { type: 'array', items: { type: 'string' } },
+            interval: { type: 'number' },
+            minConfidence: { type: 'number' },
+            timeFrame: { type: 'string' },
+            strategy: { type: 'string' },
+          },
+        },
+        stats: {
+          type: 'object',
+          properties: {
+            totalScans: { type: 'number' },
+            signalsGenerated: { type: 'number' },
+            lastScanTime: { type: 'string' },
+            nextScanTime: { type: 'string' },
+            uptime: { type: 'number' },
+          },
+        },
+      },
+    },
+  })
+  getBotStatus() {
+    return this.tradingBotAutoService.getStatus();
+  }
+
+  @Post('bot/config')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Actualizar configuración del bot',
+    description:
+      'Actualiza la configuración del bot (símbolos, intervalo, confianza mínima, etc)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Configuración actualizada',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        message: { type: 'string' },
+      },
+    },
+  })
+  updateBotConfig(
+    @Body()
+    config: {
+      symbols?: string[];
+      interval?: number;
+      minConfidence?: number;
+      timeFrame?: string;
+      strategy?: string;
+    },
+  ) {
+    return this.tradingBotAutoService.updateConfig(config);
+  }
+
+  @Post('bot/reset-stats')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Resetear estadísticas del bot',
+    description: 'Reinicia las estadísticas del bot a cero',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Estadísticas reseteadas',
+    schema: {
+      type: 'object',
+      properties: {
+        success: { type: 'boolean' },
+        message: { type: 'string' },
+      },
+    },
+  })
+  resetBotStats() {
+    this.tradingBotAutoService.resetStats();
+    return {
+      success: true,
+      message: 'Estadísticas reseteadas correctamente',
+    };
+  }
+
+  @Get('bot/intervals')
+  @ApiOperation({
+    summary: 'Obtener intervalos disponibles',
+    description: 'Lista todos los intervalos de escaneo disponibles para el bot',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Intervalos disponibles',
+    schema: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          label: { type: 'string' },
+          value: { type: 'number' },
+          minutes: { type: 'number' },
+        },
+      },
+    },
+  })
+  getAvailableIntervals() {
+    return [
+      {
+        label: '1 minuto',
+        value: BotInterval.ONE_MINUTE,
+        minutes: 1,
+      },
+      {
+        label: '5 minutos',
+        value: BotInterval.FIVE_MINUTES,
+        minutes: 5,
+      },
+      {
+        label: '15 minutos',
+        value: BotInterval.FIFTEEN_MINUTES,
+        minutes: 15,
+      },
+      {
+        label: '30 minutos',
+        value: BotInterval.THIRTY_MINUTES,
+        minutes: 30,
+      },
+      {
+        label: '1 hora',
+        value: BotInterval.ONE_HOUR,
+        minutes: 60,
+      },
+    ];
   }
 }

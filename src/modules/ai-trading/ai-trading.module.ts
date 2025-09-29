@@ -10,6 +10,7 @@ import { ClaudeAIService } from './services/claude-ai.service';
 import { TelegramBotService } from './services/telegram-bot.service';
 import { PromptTemplateService } from './services/prompt-template.service';
 import { TradingNotificationsService } from './services/trading-notifications.service';
+import { TradingBotAutoService } from './services/trading-bot-auto.service';
 import { RSIIndicator } from './indicators/rsi.indicator';
 import { MACDIndicator } from './indicators/macd.indicator';
 import { MovingAveragesIndicator } from './indicators/moving-averages.indicator';
@@ -33,6 +34,7 @@ import { MarketDataModule } from '../market-data/market-data.module';
     TelegramBotService,
     PromptTemplateService,
     TradingNotificationsService,
+    TradingBotAutoService,
 
     // Indicadores técnicos
     RSIIndicator,

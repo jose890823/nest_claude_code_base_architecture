@@ -184,20 +184,7 @@ export class TradingNotificationsService {
 🚀 *¡Operación en marcha!*
     `.trim();
 
-    try {
-      const url = `https://api.telegram.org/bot${this.telegramBot['botToken']}/sendMessage`;
-      await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          chat_id: this.telegramBot['chatId'],
-          text: message,
-          parse_mode: 'Markdown',
-        }),
-      });
-    } catch (error) {
-      this.logger.error('Error enviando notificación de apertura:', error);
-    }
+    await this.sendTelegramMessage(message);
   }
 
   private async handleStopLossHit(update: TradingUpdate): Promise<void> {
@@ -357,10 +344,15 @@ ${(update.details.pnl || 0) >= 0 ? '✅ ¡Operación exitosa!' : '📚 Experienc
           : '🟡⏸️';
     const confidenceStars = this.getConfidenceStars(signal.confidence);
 
+    const reasoningText = this.escapeMarkdown(signal.reasoning || 'Análisis automático IA');
+    const dateText = this.escapeMarkdown(new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid' }));
+    const tradeIdText = this.escapeMarkdown(tradeId);
+    const symbolText = this.escapeMarkdown((signal as any).symbol || 'N/A');
+
     const message = `
 🤖 *NUEVA SEÑAL DE IA* ${emoji}
 
-📊 *${(signal as any).symbol || 'N/A'}*
+📊 *${symbolText}*
 🎯 *${signal.signal}* ${confidenceStars}
 ⚡ *Confianza:* ${signal.confidence}%
 💰 *Entrada:* ${signal.entryPrice}
@@ -372,10 +364,10 @@ ${(update.details.pnl || 0) >= 0 ? '✅ ¡Operación exitosa!' : '📚 Experienc
 🧠 *Nivel de Riesgo:* ${signal.riskLevel}
 
 📝 *Análisis IA:*
-_${signal.reasoning}_
+${reasoningText}
 
-🆔 *Trade ID:* \`${tradeId}\`
-🕐 *${new Date().toLocaleString('es-ES', { timeZone: 'Europe/Madrid' })}_
+🆔 *Trade ID:* \`${tradeIdText}\`
+🕐 ${dateText}
 
 ⚠️ *Riesgo bajo tu responsabilidad*
     `.trim();
@@ -384,21 +376,38 @@ _${signal.reasoning}_
   }
 
   private async sendTelegramMessage(message: string): Promise<void> {
+    if (!this.telegramBot.isConfigured()) return;
+
     try {
-      const url = `https://api.telegram.org/bot${this.telegramBot['botToken']}/sendMessage`;
-      await fetch(url, {
+      const url = `https://api.telegram.org/bot${this.telegramBot.getBotToken()}/sendMessage`;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+      const response = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          chat_id: this.telegramBot['chatId'],
+          chat_id: this.telegramBot.getChatId(),
           text: message,
           parse_mode: 'Markdown',
         }),
+        signal: controller.signal,
       });
 
-      this.logger.log('📱✅ Notificación enviada a Telegram');
+      clearTimeout(timeoutId);
+
+      if (response.ok) {
+        this.logger.log('📱✅ Notificación enviada a Telegram');
+      } else {
+        const errorData = await response.json().catch(() => ({ description: 'Unknown error' }));
+        this.logger.error(`📱❌ Error ${response.status}:`, errorData.description);
+      }
     } catch (error) {
-      this.logger.error('📱❌ Error enviando notificación a Telegram:', error);
+      if (error.name === 'AbortError') {
+        this.logger.error('📱❌ Timeout enviando notificación a Telegram');
+      } else {
+        this.logger.error('📱❌ Error enviando notificación a Telegram:', error);
+      }
     }
   }
 
@@ -409,5 +418,9 @@ _${signal.reasoning}_
     if (confidence >= 55) return '⭐⭐';
     if (confidence >= 45) return '⭐';
     return '';
+  }
+
+  private escapeMarkdown(text: string): string {
+    return text.replace(/[_*[\]()~`>#+=|{}.!-]/g, '\\$&');
   }
 }
